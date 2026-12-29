@@ -1,0 +1,609 @@
+<Project ToolsVersion="18.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <!--
+    This section defines project-level properties.
+
+    AssemblyName
+      Name of the output assembly.
+    Configuration
+      Specifies a default value for debug.
+    OutputType
+      Must be "Library" for VSTO.
+    Platform
+      Specifies what CPU the output of this project can run on.
+    NoStandardLibraries
+      Set to "false" for VSTO.
+    RootNamespace
+      In C#, this specifies the namespace given to new files. In VB, all objects are
+      wrapped in this namespace at runtime.
+  -->
+  <PropertyGroup>
+    <ProjectTypeGuids>{BAA0C2D2-18E2-41B9-852F-F413020CAA33};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{F8E583E2-76DC-1728-663C-376341E77F42}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <NoStandardLibraries>false</NoStandardLibraries>
+    <RootNamespace>DB2Sheet</RootNamespace>
+    <AssemblyName>DB2Sheet</AssemblyName>
+    <LoadBehavior>3</LoadBehavior>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <DefineConstants>VSTO40;UseOfficeInterop</DefineConstants>
+    <BootstrapperEnabled>true</BootstrapperEnabled>
+    <BootstrapperComponentsLocation>HomeSite</BootstrapperComponentsLocation>
+    <ResolveComReferenceSilent>true</ResolveComReferenceSilent>
+  </PropertyGroup>
+  <ItemGroup>
+    <BootstrapperPackage Include="Microsoft.VSTORuntime.4.0">
+      <Visible>False</Visible>
+      <ProductName>Microsoft Visual Studio 2010 Tools for Office Runtime %28x86 and x64%29</ProductName>
+      <Install>true</Install>
+    </BootstrapperPackage>
+  </ItemGroup>
+  <PropertyGroup>
+    <!--
+      OfficeApplication
+        Add-in host application
+    -->
+    <OfficeApplication>Excel</OfficeApplication>
+  </PropertyGroup>
+  <!--
+    This section defines properties that are set when the "Debug" configuration is selected.
+
+    DebugSymbols
+      If "true", create symbols (.pdb). If "false", do not create symbols.
+    DefineConstants
+      Constants defined for the preprocessor.
+    EnableUnmanagedDebugging
+      If "true", starting the debugger will attach both managed and unmanaged debuggers.
+    Optimize
+      If "true", optimize the build output. If "false", do not optimize.
+    OutputPath
+      Output path of project relative to the project file.
+    WarningLevel
+      Warning level for the compiler.
+  -->
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+    <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <!--
+    This section defines properties that are set when the "Release" configuration is selected.
+
+    DebugSymbols
+      If "true", create symbols (.pdb). If "false", do not create symbols.
+    DefineConstants
+      Constants defined for the preprocessor.
+    EnableUnmanagedDebugging
+      If "true", starting the debugger will attach both managed and unmanaged debuggers.
+    Optimize
+      If "true", optimize the build output. If "false", do not optimize.
+    OutputPath
+      Output path of project relative to the project file.
+    WarningLevel
+      Warning level for the compiler.
+  -->
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+    <DefineConstants>$(DefineConstants);TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <!--
+    This section specifies references for the project.
+  -->
+  <ItemGroup>
+    <Reference Include="Accessibility" />
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.3.7" />
+    <PackageReference Include="Npgsql" Version="4.1.14" />
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="DuckDB.NET.Data.Full" Version="1.4.4" />
+    <PackageReference Include="DuckDB.NET.Bindings.Full" Version="1.4.4">
+      <GeneratePathProperty>true</GeneratePathProperty>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40">
+      <GeneratePathProperty>true</GeneratePathProperty>
+    </PackageReference>
+    <PackageReference Include="Markdig" Version="0.33.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Office.Tools.v4.0.Framework, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.VisualStudio.Tools.Applications.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.Office.Tools, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.Office.Tools.Common, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.Office.Tools.Excel, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Office.Tools.Common.v4.0.Utilities, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <Private>True</Private>
+    </Reference>
+  </ItemGroup>
+  <Choose>
+    <When Condition="$([System.String]::Copy(&quot;;$(DefineConstants);&quot;).ToLower().Contains(';useofficeinterop;')) or $([System.String]::Copy(&quot;,$(DefineConstants),&quot;).ToLower().Contains(',useofficeinterop,'))">
+      <ItemGroup>
+        <Reference Include="Office, Version=15.0.0.0, Culture=neutral, PublicKeyToken=71e9bce111e9429c">
+          <Private>False</Private>
+          <EmbedInteropTypes>false</EmbedInteropTypes>
+        </Reference>
+        <Reference Include="Microsoft.Office.Interop.Excel, Version=15.0.0.0, Culture=neutral, PublicKeyToken=71e9bce111e9429c">
+          <Private>False</Private>
+          <EmbedInteropTypes>false</EmbedInteropTypes>
+        </Reference>
+      </ItemGroup>
+    </When>
+    <Otherwise>
+      <ItemGroup>
+        <COMReference Include="Microsoft.Office.Core">
+          <Guid>{2DF8D04C-5BFA-101B-BDE5-00AA0044DE52}</Guid>
+          <VersionMajor>2</VersionMajor>
+          <VersionMinor>7</VersionMinor>
+          <Lcid>0</Lcid>
+          <WrapperTool>tlbimp</WrapperTool>
+          <Isolated>False</Isolated>
+          <EmbedInteropTypes>false</EmbedInteropTypes>
+        </COMReference>
+        <COMReference Include="Microsoft.Office.Interop.Excel">
+          <Guid>{00020813-0000-0000-C000-000000000046}</Guid>
+          <VersionMajor>1</VersionMajor>
+          <VersionMinor>8</VersionMinor>
+          <Lcid>0</Lcid>
+          <WrapperTool>tlbimp</WrapperTool>
+          <Isolated>False</Isolated>
+          <EmbedInteropTypes>false</EmbedInteropTypes>
+        </COMReference>
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+  <ItemGroup>
+    <Reference Include="stdole, Version=7.0.3300.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <!--
+    This section defines the user source files that are part of the project.
+     
+    A "Compile" element specifies a source file to compile.
+    An "EmbeddedResource" element specifies an .resx file for embedded resources.
+    A "None" element specifies a file that is not to be passed to the compiler (for instance, 
+    a text file or XML file).
+    The "AppDesigner" element specifies the directory where the application properties files
+    can be found.
+  -->
+  <ItemGroup>
+    <Compile Include="Properties\AssemblyInfo.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <None Include="DB2Sheet_TemporaryKey.pfx" />
+    <Compile Include="ThisAddIn.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <None Include="ThisAddIn.Designer.xml">
+      <DependentUpon>ThisAddIn.cs</DependentUpon>
+    </None>
+    <Compile Include="ThisAddIn.Designer.cs">
+      <DependentUpon>ThisAddIn.Designer.xml</DependentUpon>
+    </Compile>
+    <Compile Include="Contracts\**\*.cs" />
+    <Compile Include="Excel\**\*.cs" />
+    <Compile Include="Infrastructure\**\*.cs" />
+    <Compile Include="Models\**\*.cs" />
+    <Compile Include="Providers\**\*.cs" />
+    <Compile Include="Services\**\*.cs" />
+    <Compile Include="Storage\**\*.cs" />
+    <Compile Include="UI\Shared\Forms\AppForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\FormSizeMemory.cs" />
+    <Compile Include="UI\Shared\Presentation\AppPresentation.cs" />
+    <Compile Include="UI\Shared\Controls\AddItemList.cs" />
+    <Compile Include="UI\Shared\Controls\ActionButton.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\InputFrame.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\QuestionTipIcon.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\RoundedShape.cs" />
+    <Compile Include="UI\Shared\Controls\DialogActionBar.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\WrapLabel.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\OpeningBannerForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\DatabaseTreeImageCatalog.cs" />
+    <Compile Include="UI\Query\SqlEditorControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlEditorDocument.cs" />
+    <Compile Include="UI\Query\SqlCodeView.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlCompletionPopup.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlEditorSearch.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlSyntax.cs" />
+    <Compile Include="UI\Shared\Forms\TextPromptDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlSchemeTree.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Query\SqlFileSaveDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\ConnectionProfileEditForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\DatabaseConnectionTree.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\ConnectionProfilesPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\DB2SheetRibbon.cs" />
+    <Compile Include="UI\Shared\Forms\OperationProgressForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.Files.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.Execution.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.Preview.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.Completion.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\QueryEditorForm.Layout.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Query\TableStructurePreview.cs" />
+    <Compile Include="UI\Settings\SettingsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\SettingsPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\SettingsParametersPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\SettingsNavigationButton.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\JdbcEnvironmentPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\LocalDataPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\AboutSettingsPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\MessageDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\MessageDialogOptions.cs" />
+    <Compile Include="UI\Shared\Controls\SimpleTable.cs" />
+    <Compile Include="UI\Settings\AiModelSettingsPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\AiSkillSettingsPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\CloseMark.cs" />
+    <Compile Include="UI\Shared\Presentation\SectionHeader.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\WorkspaceLayout.cs" />
+    <Compile Include="UI\Ai\AiChoicePanel.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Ai\AiComposerLayout.cs" />
+    <Compile Include="UI\Ai\AiTranscriptView.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Settings\AiSettingsSplit.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\FilterBox.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\RecentHistoryList.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Controls\CommandDropDown.cs" />
+    <Compile Include="UI\Shared\Controls\IconTextButton.cs" />
+    <Compile Include="UI\Shared\Controls\TabActionButton.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\ImageHintPopup.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Forms\WorkspaceNoticePopup.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\ImageHoverTip.cs" />
+    <Compile Include="UI\BatchRefresh\RefreshHeaderTip.cs" />
+    <Compile Include="UI\BatchRefresh\SheetRefreshOptionBatch.cs" />
+    <Compile Include="UI\BatchRefresh\BatchOptionsDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\BatchRefresh\SheetRefreshOptionsGrid.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Shared\Presentation\MatchHighlight.cs" />
+    <Compile Include="UI\Shared\Presentation\LightBorder.cs" />
+    <Compile Include="UI\Shared\Presentation\AiModelIcons.cs" />
+    <Compile Include="UI\Settings\AiSkillPreviewView.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Ai\AiChatControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Ai\AiNameSuggestionBar.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Ai\AiSentDetailForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Ai\AiSqlDiffForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\BatchRefresh\SheetRefreshForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <AppDesigner Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\rocket.ico" />
+    <EmbeddedResource Include="Resources\banner_opening.png" />
+    <EmbeddedResource Include="Resources\icon_nav_connect.png" />
+    <EmbeddedResource Include="Resources\icon_nav_java.png" />
+    <EmbeddedResource Include="Resources\icon_nav_param.png" />
+    <EmbeddedResource Include="Resources\icon_nav_llm.png" />
+    <EmbeddedResource Include="Resources\icon_nav_skill.png" />
+    <EmbeddedResource Include="Resources\icon_book.png" />
+    <EmbeddedResource Include="Resources\icon_book_grey.png" />
+    <EmbeddedResource Include="Resources\icon_nav_other.png" />
+    <EmbeddedResource Include="Resources\DB_sqlserver.png" />
+    <EmbeddedResource Include="Resources\DB_Mysql.png" />
+    <EmbeddedResource Include="Resources\DB_PostgreSQL.png" />
+    <EmbeddedResource Include="Resources\DB_sqlite.png" />
+    <EmbeddedResource Include="Resources\DB_DuckDB.png" />
+    <EmbeddedResource Include="Resources\DB_JDBC.png" />
+    <EmbeddedResource Include="Resources\icon_db.png" />
+    <EmbeddedResource Include="Resources\icon_table.png" />
+    <EmbeddedResource Include="Resources\icon_list.png" />
+    <EmbeddedResource Include="Resources\icon_view.png" />
+    <EmbeddedResource Include="Resources\icon_execute.png" />
+    <EmbeddedResource Include="Resources\icon_run.png" />
+    <EmbeddedResource Include="Resources\icon_to_excel.png" />
+    <EmbeddedResource Include="Resources\icon_fresh_excel.png" />
+    <EmbeddedResource Include="Resources\Snipaste_table_with_comments.png" />
+    <EmbeddedResource Include="Resources\Snipaste_table_with_type.png" />
+    <EmbeddedResource Include="Resources\Snipaste_table_with_start.png" />
+    <EmbeddedResource Include="Resources\Snipaste_table_clear_columns.png" />
+    <EmbeddedResource Include="Resources\Snipaste_sql_sheet_format.png" />
+    <EmbeddedResource Include="Resources\icon_writeexcel.png" />
+    <EmbeddedResource Include="Resources\icon_save.png" />
+    <EmbeddedResource Include="Resources\icon_script.png" />
+    <EmbeddedResource Include="Resources\icon_refreshall.png" />
+    <EmbeddedResource Include="Resources\icon_selectall.png" />
+    <EmbeddedResource Include="Resources\icon_piliangzhixing.png" />
+    <EmbeddedResource Include="Resources\icon_code.png" />
+    <EmbeddedResource Include="Resources\icon_field_grey.png" />
+    <EmbeddedResource Include="Resources\icon_table_grey.png" />
+    <EmbeddedResource Include="Resources\icon_db_grey.png" />
+    <EmbeddedResource Include="Resources\icon_view_grey.png" />
+    <EmbeddedResource Include="Resources\icon_connect.png" />
+    <EmbeddedResource Include="Resources\icon_setting.png" />
+    <EmbeddedResource Include="Resources\icon_new.png" />
+    <EmbeddedResource Include="Resources\icon_edit.png" />
+    <EmbeddedResource Include="Resources\icon_fresh.png" />
+    <EmbeddedResource Include="Resources\icon_activate.png" />
+    <EmbeddedResource Include="Resources\icon_comment.png" />
+    <EmbeddedResource Include="Resources\icon_rename.png" />
+    <EmbeddedResource Include="Resources\icon_format.png" />
+    <EmbeddedResource Include="Resources\icon_archive.png" />
+    <EmbeddedResource Include="Resources\icon_java.png" />
+    <EmbeddedResource Include="Resources\icon_info.png" />
+    <EmbeddedResource Include="Resources\icon_success.png" />
+    <EmbeddedResource Include="Resources\icon_alert.png" />
+    <EmbeddedResource Include="Resources\icon_question.png" />
+    <EmbeddedResource Include="Resources\icon_windows.png" />
+    <EmbeddedResource Include="Resources\icon_office.png" />
+    <EmbeddedResource Include="Resources\icon_excel.png" />
+    <EmbeddedResource Include="Resources\icon_wps.png" />
+    <EmbeddedResource Include="Resources\icon_github.png" />
+    <EmbeddedResource Include="Resources\icon_gitee.png" />
+    <EmbeddedResource Include="Resources\icon_robot.png" />
+    <EmbeddedResource Include="Resources\icon_sidebar_collapse.png" />
+    <EmbeddedResource Include="Resources\icon_sidebar_expand.png" />
+    <EmbeddedResource Include="Resources\icon_drill.png" />
+    <EmbeddedResource Include="Resources\icon_skills.png" />
+    <EmbeddedResource Include="Resources\icon_reasoning_effort.png" />
+    <EmbeddedResource Include="Resources\ai-thinking-mappings.json" />
+    <EmbeddedResource Include="Resources\icon_copy.png" />
+    <EmbeddedResource Include="Resources\icon_compare.png" />
+    <EmbeddedResource Include="Resources\icon_add.png" />
+    <EmbeddedResource Include="Resources\icon_add_query.png" />
+    <EmbeddedResource Include="Resources\icon_file.png" />
+    <EmbeddedResource Include="Resources\icon_folder.png" />
+    <EmbeddedResource Include="Resources\icon_folder_add.png" />
+    <EmbeddedResource Include="Resources\icon_folder_import.png" />
+    <EmbeddedResource Include="Resources\icon_remove.png" />
+    <EmbeddedResource Include="Resources\icon_attachment.png" />
+    <EmbeddedResource Include="Resources\icon_session_add.png" />
+    <EmbeddedResource Include="Resources\icon_session_history.png" />
+    <EmbeddedResource Include="Resources\iocn_window_new.png" />
+    <EmbeddedResource Include="Resources\icon_close.png" />
+    <EmbeddedResource Include="Resources\icon_delete.png" />
+    <EmbeddedResource Include="Resources\icon_search.png" />
+    <EmbeddedResource Include="Resources\icon_send.png" />
+    <EmbeddedResource Include="Resources\icon_talk.png" />
+    <EmbeddedResource Include="Resources\icon_flash.png" />
+    <EmbeddedResource Include="Resources\icon_tick.png" />
+    <EmbeddedResource Include="Resources\icon_ing.png" />
+    <EmbeddedResource Include="Resources\icon_error.png" />
+    <EmbeddedResource Include="Resources\icon_unread.png" />
+    <EmbeddedResource Include="Resources\llm_openai.png" />
+    <EmbeddedResource Include="Resources\llm_qwen.png" />
+    <EmbeddedResource Include="Resources\llm_minimax.png" />
+    <EmbeddedResource Include="Resources\llm_deepseek.png" />
+    <EmbeddedResource Include="Resources\llm_claude.png" />
+    <EmbeddedResource Include="Resources\llm_zhipu.png" />
+    <EmbeddedResource Include="Resources\llm_kimi.png" />
+    <EmbeddedResource Include="Resources\llm_gemini.png" />
+    <EmbeddedResource Include="Resources\llm_doubao.png" />
+    <EmbeddedResource Include="Prompts\model-probe.md">
+      <LogicalName>DB2Sheet.Prompts.model-probe.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.system.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.system.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.user.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.user.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.tab.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.tab.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.no-tab.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.no-tab.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.skill.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.skill.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.context.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.context.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.title.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.title.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.name-suggest.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.name-suggest.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.name-suggest.sheet.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.name-suggest.sheet.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Prompts\sql-assistant.drilldown.md">
+      <LogicalName>DB2Sheet.Prompts.sql-assistant.drilldown.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Java\db2sheet-jdbc-bridge.jar">
+      <LogicalName>DB2Sheet.db2sheet-jdbc-bridge.jar</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <!-- Include the build rules for a C# project. -->
+  <PropertyGroup>
+    <SignManifests>true</SignManifests>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ManifestKeyFile>DB2Sheet_TemporaryKey.pfx</ManifestKeyFile>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ManifestCertificateThumbprint>2CFD0A166375E4FF13D55B7B4A7B9065C5995FA8</ManifestCertificateThumbprint>
+  </PropertyGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- 必须在生成 VSTO 清单之前加入，否则 Excel 只复制清单里的文件，运行目录没有 duckdb.dll。 -->
+  <Target Name="IncludeDuckDbNative" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <DuckDbNativeDll>$(PkgDuckDB_NET_Bindings_Full)\runtimes\win-x64\native\duckdb.dll</DuckDbNativeDll>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(DuckDbNativeDll)')" Text="找不到 DuckDB 本机库：$(DuckDbNativeDll)。请还原 NuGet 包 DuckDB.NET.Bindings.Full 1.4.4。" />
+    <ItemGroup>
+      <Content Include="$(DuckDbNativeDll)">
+        <Link>duckdb.dll</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <Visible>false</Visible>
+      </Content>
+    </ItemGroup>
+    <Copy SourceFiles="$(DuckDbNativeDll)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- WebView2Loader 必须按位数进清单。Excel 只复制清单里的文件，临时目录里没有它就创建不了对话页。 -->
+  <Target Name="IncludeWebView2Loader" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <WebView2LoaderX64>$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll</WebView2LoaderX64>
+      <WebView2LoaderX86>$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll</WebView2LoaderX86>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(WebView2LoaderX64)')" Text="找不到 WebView2 加载器：$(WebView2LoaderX64)。请还原 NuGet 包 Microsoft.Web.WebView2。" />
+    <Error Condition="!Exists('$(WebView2LoaderX86)')" Text="找不到 WebView2 加载器：$(WebView2LoaderX86)。请还原 NuGet 包 Microsoft.Web.WebView2。" />
+    <ItemGroup>
+      <Content Include="$(WebView2LoaderX64)">
+        <Link>x64\WebView2Loader.dll</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <Visible>false</Visible>
+      </Content>
+      <Content Include="$(WebView2LoaderX86)">
+        <Link>x86\WebView2Loader.dll</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <Visible>false</Visible>
+      </Content>
+    </ItemGroup>
+    <Copy SourceFiles="$(WebView2LoaderX64)" DestinationFolder="$(OutputPath)x64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(WebView2LoaderX86)" DestinationFolder="$(OutputPath)x86" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- Include additional build rules for an Office application add-in. -->
+  <Import Project="$(VSToolsPath)\OfficeTools\Microsoft.VisualStudio.Tools.Office.targets" Condition="'$(VSToolsPath)' != ''" />
+  <!-- This section defines VSTO properties that describe the host-changeable project properties. -->
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{BAA0C2D2-18E2-41B9-852F-F413020CAA33}">
+        <ProjectProperties HostName="Excel" HostPackage="{29A7B9D7-A7F1-4328-8EF0-6B2D1A56B2C1}" OfficeVersion="15.0" VstxVersion="4.0" ApplicationType="Excel" Language="cs" TemplatesPath="" DebugInfoExeName="#Software\Microsoft\Office\16.0\Excel\InstallRoot\Path#excel.exe" DebugInfoCommandLine="/x" AddItemTemplatesGuid="{51063C3A-E220-4D12-8922-BDA915ACD783}" />
+        <Host Name="Excel" GeneratedCodeNamespace="DB2Sheet" IconIndex="0">
+          <HostItem Name="ThisAddIn" Code="ThisAddIn.cs" CanonicalName="AddIn" CanActivate="false" IconIndex="1" Blueprint="ThisAddIn.Designer.xml" GeneratedCode="ThisAddIn.Designer.cs" />
+        </Host>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
+</Project>

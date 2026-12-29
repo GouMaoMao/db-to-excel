@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "db2sheet-aoci": {
+      "command": "C:\\Users\\YQSL\\AppData\\Local\\aoci-code\\aoci.exe",
+      "args": [
+        "--repo",
+        "D:\\Codes\\DB2Sheet",
+        "mcp"
+      ]
+    }
+  }
+}

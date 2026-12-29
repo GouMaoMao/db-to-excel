@@ -1,0 +1,5 @@
+{
+  "name": "db2sheet-aoci",
+  "displayName": "DB2Sheet AOCI",
+  "description": "Connects the DB2Sheet repository's local AOCI MCP server for cognitive index overview and maintenance."
+}

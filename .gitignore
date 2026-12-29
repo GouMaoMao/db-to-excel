@@ -1,0 +1,56 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build outputs
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Test results
+TestResults/
+*.trx
+coverage/
+
+# Local test project (source + outputs stay on disk, not in git)
+DB2Sheet.Tests/
+Java/db2sheet-jdbc-bridge/tests/
+
+# Advanced Installer project, cache, setup output, and local immutable release archives
+installer/
+
+# Local DuckDB samples for manual Excel testing
+samples/
+
+# NuGet
+packages/
+*.nupkg
+
+# Signing and local secrets
+*.pfx
+*.snk
+.github/gitee.local
+scripts/config/gitee.local
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+Logs/release-status.json
+Logs/release/
+
+# Local Kilo plans
+.kilo/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# 个人学习笔记
+docs/study.md

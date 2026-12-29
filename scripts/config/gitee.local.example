@@ -1,0 +1,17 @@
+# 复制为本目录下的 gitee.local 后填写。gitee.local 已在 .gitignore 中，不要提交。
+# 仅 scripts/mirror-gitee.ps1 读取这个文件，不读环境变量；release.ps1 不读取 Gitee 配置。
+# scripts/mirror-gitee.ps1 -Action Sync|Verify 必须用 -Version 显式指定三段版本；Sync 强制对齐下面的分支。
+# 更早的标签和 Release 留在 Gitee 上，不读取、不更新、不删除。
+# 先核验本地不可变归档和 GitHub SHA-256；Gitee 附件名称和字节数一致时跳过上传，不验证远端内容哈希。
+
+# Gitee 私人令牌，需要能向目标仓库强制推送。
+GITEE_TOKEN=
+
+# 目标仓库，形如 owner/repo。
+GITEE_REPO=owner/repo
+
+# GitHub origin 上要强制对齐到 Gitee 的分支。
+MIRROR_BRANCH=main
+
+# 标签正则。显式指定的版本标签必须匹配，不自动选择版本。
+MIRROR_TAG_REGEX=^v[0-9]+\.[0-9]+\.[0-9]+$
