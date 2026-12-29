@@ -28,7 +28,7 @@ UI 按功能分为 `Query/`、`BatchRefresh/`、`Settings/` 和 `Ai/`；仅服�
 
 - ADO.NET Provider 由 `DatabaseProviderBase` 负责连接、只读会话与命令，`DatabaseResultStream` 负责顺序分块读取、上限、取消和释放。
 - `JdbcProvider` 直接实现数据源接口，不继承 ADO.NET 基类；进程外 `java.exe` 通过 `JdbcResultStream` 返回结果。用户提供 Java、完整 JDBC URL、驱动 jar 和驱动类；转接 jar 嵌入 DLL，使用时释放到本地数据目录。
-- DuckDB 以只读模式打开文件；`duckdb.dll` 随插件发布，按程序集 `CodeBase` 从原始插件目录加载。JDK 与厂商 JDBC 驱动不打包。
+- DuckDB 支持路径留空以内存模式（`:memory:`）直查本地文件，指定 `.duckdb` 文件时以 `READ_ONLY` 只读模式打开；`duckdb.dll` 随插件发布，按程序集 `CodeBase` 从原始插件目录加载。JDK 与厂商 JDBC 驱动不打包。
 - 新数据源实现 `IDataSourceProvider`，通过参数元数据生成连接字段，返回 `IDataResultStream` 并在 `ThisAddIn` 注册，不让 UI 依赖具体 Reader 或响应格式。
 
 ### UI、线程与资源

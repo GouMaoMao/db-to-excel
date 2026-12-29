@@ -960,9 +960,11 @@ namespace DB2Sheet.UI.Settings
 
             string title = AppPresentation.ConnectionProviderTitle(provider.ProviderId);
             string filePath = CurrentParameterValue(DatabaseParameterKeys.FilePath);
-            if (!string.IsNullOrWhiteSpace(filePath))
+            if (!string.IsNullOrWhiteSpace(filePath)
+                && !(string.Equals(provider.ProviderId, "duckdb", StringComparison.OrdinalIgnoreCase)
+                    && DuckDbProvider.IsInMemoryPath(filePath)))
             {
-                string fileName = Path.GetFileNameWithoutExtension(filePath);
+                string fileName = TryGetFileNameWithoutExtension(filePath);
                 return string.IsNullOrWhiteSpace(fileName) ? title : title + "-" + fileName;
             }
 
@@ -997,6 +999,20 @@ namespace DB2Sheet.UI.Settings
             }
 
             return value.Length > 40 ? value.Substring(0, 40) : value;
+        }
+
+        /// <summary>安全提取文件名（不含扩展名）；输入包含非法路径字符时返回空字符串，避免打断编辑。</summary>
+        private static string TryGetFileNameWithoutExtension(string filePath)
+        {
+            try
+            {
+                return Path.GetFileNameWithoutExtension(filePath);
+            }
+            catch (ArgumentException)
+            {
+                // 建议名称仅作输入辅助，编辑期间出现非法路径字符（如 :memory:）时回退默认名称。
+                return string.Empty;
+            }
         }
 
         private void AttachTip(Control label, Control control, string fieldKey)
@@ -1044,6 +1060,11 @@ namespace DB2Sheet.UI.Settings
             {
                 AppPresentation.SetCueBanner(textBox, AppPresentation.ConnectionHostCue);
             }
+            else if (string.Equals(definition.Key, DatabaseParameterKeys.FilePath, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(SelectedProvider?.ProviderId, "duckdb", StringComparison.OrdinalIgnoreCase))
+            {
+                AppPresentation.SetCueBanner(textBox, AppPresentation.DuckDbFilePathCue);
+            }
 
             Control auxiliary = null;
             if (definition.ValueType == ParameterValueType.FilePath)
@@ -1051,7 +1072,11 @@ namespace DB2Sheet.UI.Settings
                 Button browse = new ActionButton("浏览…", false) { Compact = true };
                 browse.Click += (sender, args) =>
                 {
-                    using (OpenFileDialog dialog = new OpenFileDialog { FileName = textBox.Text })
+                    string initialFile = string.Equals(SelectedProvider?.ProviderId, "duckdb", StringComparison.OrdinalIgnoreCase)
+                        && DuckDbProvider.IsInMemoryPath(textBox.Text)
+                        ? string.Empty
+                        : textBox.Text;
+                    using (OpenFileDialog dialog = new OpenFileDialog { FileName = initialFile })
                     {
                         if (dialog.ShowDialog() == DialogResult.OK) textBox.Text = dialog.FileName;
                     }

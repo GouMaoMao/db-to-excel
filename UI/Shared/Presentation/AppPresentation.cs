@@ -587,6 +587,9 @@ namespace DB2Sheet.UI.Shared.Presentation
         /// <summary>服务器地址空框提示。</summary>
         public const string ConnectionHostCue = "主机名或 IP";
 
+        /// <summary>DuckDB 数据库文件空框提示，说明留空即可按内存模式直查本地文件。</summary>
+        public const string DuckDbFilePathCue = "留空以内存模式直查本地 Excel / Parquet / CSV，或浏览选择 .duckdb 文件";
+
         /// <summary>JDBC URL 空框里的示例，不带说明前缀。</summary>
         public const string JdbcUrlCue = "jdbc:oracle:thin:@主机:1521:库名";
 
@@ -1694,13 +1697,14 @@ namespace DB2Sheet.UI.Shared.Presentation
         }
 
         /// <summary>连接编辑字段的悬停说明。第一行是概述，换行后是详述。</summary>
-        /// <param name="providerId">当前数据源类型，用于区分 JDBC 用户名和其他库的用户名。</param>
+        /// <param name="providerId">当前数据源类型，用于区分 JDBC 用户名、DuckDB 数据库文件与其他库的说明。</param>
         /// <param name="fieldKey">字段键，如 host、jdbcUrl，或 name、provider、test、save、jdbcEnvironment。</param>
         /// <returns>悬停说明；未知键为空。</returns>
         public static string ConnectionFieldTip(string providerId, string fieldKey)
         {
             if (string.IsNullOrWhiteSpace(fieldKey)) return string.Empty;
             bool jdbc = string.Equals(providerId, "jdbc", StringComparison.OrdinalIgnoreCase);
+            bool duckdb = string.Equals(providerId, "duckdb", StringComparison.OrdinalIgnoreCase);
             switch (fieldKey.Trim())
             {
                 case "name":
@@ -1720,7 +1724,9 @@ namespace DB2Sheet.UI.Shared.Presentation
                 case "password":
                     return "密码\r\n登录该库的密码；勾选 Windows 集成认证时可留空。";
                 case "filePath":
-                    return "文件\r\n本机数据库文件路径，可点浏览选择。";
+                    return duckdb
+                        ? "数据库文件（可选）\r\n留空将以内存模式运行，可直接查询本地 Excel / Parquet / CSV；如需查询已有 .duckdb 文件，可点浏览选择（只读打开）。"
+                        : "文件\r\n本机数据库文件路径，可点浏览选择。";
                 case "jdbcUrl":
                     return "JDBC URL\r\n" + JdbcUrlNote + "\r\n示例：" + JdbcUrlCue;
                 case "driverJars":

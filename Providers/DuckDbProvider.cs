@@ -12,22 +12,26 @@ using DuckDB.NET.Data;
 
 namespace DB2Sheet.Providers
 {
-    /// <summary>使用 DuckDB.NET 以只读方式查询本地 DuckDB 数据库文件。</summary>
+    /// <summary>使用 DuckDB.NET 查询本地 DuckDB 数据库文件，或留空路径以内存模式直查本地文件。</summary>
     /// <remarks>
-    /// 只读在打开连接时通过 <c>access_mode=READ_ONLY</c> 生效，不会新建缺失文件。
+    /// 指定本地数据库文件时通过 <c>access_mode=READ_ONLY</c> 只读打开，不会修改文件或新建缺失文件。
+    /// 路径留空（或显式指定 <c>:memory:</c>）时以内存模式打开；DuckDB 不允许对内存库设置 <c>READ_ONLY</c>，
+    /// 写入与 DDL 语句仍由 <see cref="DatabaseProviderBase.ValidateRequest"/> 拦截，且每次查询使用独立内存会话。
     /// 本机库随插件输出放在 <c>DB2Sheet.dll</c> 旁边，首次建连前按该路径加载。DuckDB 没有 32 位 Windows 库。
-    /// 不关闭外部文件访问，因此 <c>SELECT ... FROM read_parquet</c> 等只读表函数可以读本地文件。
+    /// 不关闭外部文件访问，因此 <c>SELECT ... FROM read_parquet</c>、<c>read_xlsx</c>、<c>read_csv</c> 等只读表函数可以读本地文件。
     /// </remarks>
     public sealed class DuckDbProvider : DatabaseProviderBase
     {
         private const string AccessModeKey = "access_mode";
         private const string ReadOnlyMode = "READ_ONLY";
+        private const string InMemoryDataSource = ":memory:";
+        private const string InMemoryDatabaseName = "memory";
         private static readonly object NativeGate = new object();
         private static bool _nativeLoaded;
 
         private static readonly IReadOnlyList<ParameterDefinition> Parameters = new List<ParameterDefinition>
         {
-            new ParameterDefinition(DatabaseParameterKeys.FilePath, "数据库文件", ParameterValueType.FilePath, true)
+            new ParameterDefinition(DatabaseParameterKeys.FilePath, "数据库文件", ParameterValueType.FilePath, false)
         }.AsReadOnly();
 
         /// <summary>创建 DuckDB 提供程序。</summary>
@@ -45,15 +49,41 @@ namespace DB2Sheet.Providers
         /// <inheritdoc/>
         public override ProviderCapabilities Capabilities => base.Capabilities | ProviderCapabilities.ReadOnlySession;
 
+        /// <summary>判断数据库文件路径是否应按内存模式打开（留空、纯空白或显式指定 <c>:memory:</c>）。</summary>
+        /// <param name="filePath">连接方案中的数据库文件路径。</param>
+        /// <returns>应使用内存模式时返回 <see langword="true"/>。</returns>
+        internal static bool IsInMemoryPath(string filePath)
+        {
+            return string.IsNullOrWhiteSpace(filePath)
+                || string.Equals(filePath.Trim(), InMemoryDataSource, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>解析连接对应的数据库名称；内存模式固定返回 <c>memory</c>，与 DuckDB <c>current_database()</c> 一致。</summary>
+        /// <param name="filePath">连接方案中的数据库文件路径。</param>
+        /// <returns>非空数据库名称。</returns>
+        private static string ResolveDatabaseName(string filePath)
+        {
+            if (IsInMemoryPath(filePath)) return InMemoryDatabaseName;
+            string trimmed = filePath.Trim();
+            string name = Path.GetFileNameWithoutExtension(trimmed);
+            return string.IsNullOrWhiteSpace(name) ? Path.GetFileName(trimmed) : name;
+        }
+
         /// <inheritdoc/>
         public override DbConnection CreateConnection(ConnectionProfileSnapshot profile)
         {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
             EnsureNativeLibrary();
+            string filePath = profile.GetValue(DatabaseParameterKeys.FilePath);
+            bool inMemory = IsInMemoryPath(filePath);
             DuckDBConnectionStringBuilder builder = new DuckDBConnectionStringBuilder
             {
-                DataSource = profile.GetValue(DatabaseParameterKeys.FilePath)
+                DataSource = inMemory ? InMemoryDataSource : filePath.Trim()
             };
-            builder[AccessModeKey] = ReadOnlyMode;
+            if (!inMemory)
+            {
+                builder[AccessModeKey] = ReadOnlyMode;
+            }
             return new DuckDBConnection(builder.ConnectionString);
         }
 
@@ -69,7 +99,7 @@ namespace DB2Sheet.Providers
                 string path = profile.GetValue(DatabaseParameterKeys.FilePath);
                 IReadOnlyList<DatabaseMetadata> databases = new List<DatabaseMetadata>
                 {
-                    new DatabaseMetadata(Path.GetFileNameWithoutExtension(path))
+                    new DatabaseMetadata(ResolveDatabaseName(path))
                 }.AsReadOnly();
                 return Task.FromResult(databases);
             });
