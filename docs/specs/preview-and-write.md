@@ -11,6 +11,7 @@
   - JDBC 仅按白名单驱动类（`OdpsDriver`、MySQL、MariaDB、PostgreSQL、SQLite、DuckDB、`SQLServerDriver`）应用对应方言 `LIMIT`/`TOP`，同时 Java 端读取最多 `N+1` 行并尝试 `setMaxRows(N+1)`。
   - 无法安全识别的语法或未知方言保持原文执行并在进度日志给出警告；改写后执行失败直接报错，不自动去掉上限重跑。
 - **导出与批量上限**：「执行并导入Excel」与批量刷新使用 `ExecutionPurpose.Export` 和最大导出行数；预览导入直接写出可见缓存，不重新查询。确认截断后调用 `Cancel()` 结束剩余读取。
+- **截断预览总行数统计**：预览结果被上限截断后，状态栏右侧显示可点击的 `统计总行数` 链接，点击后用原预览 SQL 快照与连接快照在后台静默执行 `COUNT(*)`（不阻塞或干扰当前预览，支持取消与失败重试）；设置项 `query.autoCountTruncatedPreview`（默认关闭）可开启截断后自动统计。
 
 ## 预览表、元数据与表结构
 

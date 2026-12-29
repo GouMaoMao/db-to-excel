@@ -57,6 +57,7 @@ namespace DB2Sheet.Services
         {
             SettingsRegistry registry = new SettingsRegistry();
             registry.Register(CoreSettings.MaxPreviewRows);
+            registry.Register(CoreSettings.AutoCountTruncatedPreview);
             registry.Register(CoreSettings.MaxExportRows);
             registry.Register(CoreSettings.BatchMode);
             registry.Register(CoreSettings.MaxParallelism);
@@ -97,6 +98,10 @@ namespace DB2Sheet.Services
 
         public static readonly SettingDefinition<int> MaxPreviewRows = Integer(
             "query.maxPreviewRows", "预览最大行数", "查询", 100, 1, 100000);
+
+        /// <summary>预览结果达到上限被截断时，是否在后台自动统计完整查询的总行数。</summary>
+        public static readonly SettingDefinition<bool> AutoCountTruncatedPreview = Flag(
+            "query.autoCountTruncatedPreview", "截断时自动统计总行数", false, 0, "查询");
 
         public static readonly SettingDefinition<int> MaxExportRows = Integer(
             "excel.maxExportRows", "导入Excel最大行数", "Excel", 100000, 1, ExcelMaximumDataRows);

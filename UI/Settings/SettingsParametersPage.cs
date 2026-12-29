@@ -69,7 +69,7 @@ namespace DB2Sheet.UI.Settings
             IReadOnlyList<SettingDefinition> definitions = registry.GetAll();
             string[] fieldOrder =
             {
-                "query.maxPreviewRows", "query.timeoutSeconds", "query.resultBlockSize",
+                "query.maxPreviewRows", "query.autoCountTruncatedPreview", "query.timeoutSeconds", "query.resultBlockSize",
                 "excel.maxExportRows",
                 "batch.mode", "batch.maxParallelism",
                 "update.promptOnExit"

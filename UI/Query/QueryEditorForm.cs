@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 using DB2Sheet.Contracts;
 using DB2Sheet.Excel;
@@ -73,6 +74,7 @@ namespace DB2Sheet.UI.Query
         private readonly Font _sqlLimitHintFont;
         private readonly Action<IWin32Window, string> _openSetting;
         private readonly ToolStripStatusLabel _status;
+        private readonly ToolStripStatusLabel _rowCountLink;
         // 工作区分栏与窗体拥有的绘制资源。
         private readonly SplitContainer _workspace;
         private readonly SplitContainer _leftSplit;
@@ -251,6 +253,16 @@ namespace DB2Sheet.UI.Query
             _previewHeaderTypeFont = AppPresentation.CreateUiFont(8.25f, FontStyle.Italic);
             _preview = CreatePreviewGrid(_previewFont, _previewHeaderFont);
             _status = new ToolStripStatusLabel { Text = "就绪。", ForeColor = SystemColors.GrayText, Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+            _rowCountLink = new ToolStripStatusLabel
+            {
+                Visible = false,
+                LinkColor = AppPresentation.LinkColor,
+                ActiveLinkColor = AppPresentation.LinkColor,
+                VisitedLinkColor = AppPresentation.LinkColor,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                Padding = new Padding(8, 0, 8, 0)
+            };
+            _rowCountLink.Click += RowCountLinkClick;
             _previewMenu = BuildPreviewMenu();
             _preview.ContextMenuStrip = _previewMenu;
             _preview.FontChanged += (sender, args) => MeasurePreviewRows();
@@ -388,8 +400,9 @@ namespace DB2Sheet.UI.Query
             _workspace.Panel1.Controls.Add(_leftSplit);
             _workspace.Panel2.Controls.Add(_editorSplit);
 
-            StatusStrip statusStrip = new StatusStrip { Dock = DockStyle.Bottom, SizingGrip = false };
+            StatusStrip statusStrip = new StatusStrip { Dock = DockStyle.Bottom, SizingGrip = false, ShowItemToolTips = true };
             statusStrip.Items.Add(_status);
+            statusStrip.Items.Add(_rowCountLink);
             _completionCatalog.StateChanged += CompletionStateChanged;
 
             Controls.Add(_workspace);
@@ -589,6 +602,7 @@ namespace DB2Sheet.UI.Query
             _resourcesDisposed = true;
             try
             {
+                foreach (QueryTab tab in Tabs()) tab.CancelTotalRowCount();
                 DetachWorkspaceEvents();
                 if (_completionCatalog != null)
                 {
@@ -938,6 +952,7 @@ namespace DB2Sheet.UI.Query
         private void RemoveTab(QueryTab tab)
         {
             if (tab == null || tab.Page == null) return;
+            tab.CancelTotalRowCount();
             TabPage page = tab.Page;
             tab.Page = null;
             _adjustingTabs = true;
@@ -988,6 +1003,7 @@ namespace DB2Sheet.UI.Query
             SyncProfileSelection(tab);
             RefreshAiReference();
             UpdateCommandAvailability();
+            RefreshTotalRowCountStatus();
         }
 
         /// <summary>将共享编辑器挂载到当前页签文档，没有页签时显示最近查询首页。</summary>
@@ -1025,6 +1041,7 @@ namespace DB2Sheet.UI.Query
             _status.Text = "恢复最近关闭的未保存查询，或新建查询。";
             RefreshAiReference();
             UpdateCommandAvailability();
+            RefreshTotalRowCountStatus();
         }
 
         /// <summary>把方案名、未保存标记和关闭空位写进页签文字。系统按这段文字计算宽度，标记另画。</summary>
@@ -1170,7 +1187,11 @@ namespace DB2Sheet.UI.Query
                 foreach (TabPage page in _queryTabs.TabPages)
                 {
                     QueryTab item = page.Tag as QueryTab;
-                    if (item != null) item.Page = null;
+                    if (item != null)
+                    {
+                        item.CancelTotalRowCount();
+                        item.Page = null;
+                    }
                     page.Dispose();
                 }
                 _queryTabs.TabPages.Clear();
@@ -1379,6 +1400,33 @@ namespace DB2Sheet.UI.Query
 
             /// <summary>生成当前成功预览的原始 SQL 片段；编辑、切换连接及执行失败不改变它，结构页为空。</summary>
             public string PreviewSql { get; set; }
+
+            /// <summary>生成当前成功预览时使用的连接快照，供原地统计总行数复用。</summary>
+            public ConnectionProfileSnapshot PreviewConnection { get; set; }
+
+            /// <summary>当前预览对应的完整查询总行数；尚未统计或统计失败时为空。</summary>
+            public long? PreviewTotalRows { get; set; }
+
+            /// <summary>后台统计总行数失败时的原因说明。</summary>
+            public string PreviewTotalRowsError { get; set; }
+
+            /// <summary>当前页签是否正在后台统计总行数。</summary>
+            public bool IsCountingTotalRows { get; set; }
+
+            /// <summary>当前页签正在进行的后台总行数统计取消源。</summary>
+            public CancellationTokenSource TotalRowCountCts { get; set; }
+
+            /// <summary>取消并释放当前页签的后台总行数统计任务。</summary>
+            public void CancelTotalRowCount()
+            {
+                CancellationTokenSource cts = TotalRowCountCts;
+                TotalRowCountCts = null;
+                IsCountingTotalRows = false;
+                if (cts == null) return;
+                try { cts.Cancel(); }
+                catch (ObjectDisposedException) { /* 已结束释放。 */ }
+                cts.Dispose();
+            }
 
             /// <summary>该页是否有可恢复的预览。取消首次预览后为 false。</summary>
             public bool HasPreview { get; set; }

@@ -46,7 +46,7 @@ namespace DB2Sheet.Services
     /// <summary>基于纯托管多方言词法分析生成跨数据库兼容的 <c>SELECT COUNT(*)</c> 查询 SQL。</summary>
     /// <remarks>
     /// 不连接数据库、不依赖 WinForms 或 Excel COM，无外部副作用。
-    /// 支持剥离前置六行方案说明与尾部分号、外提 JDBC 前置 <c>SET</c> 与顶层 <c>WITH</c> CTE，
+    /// 支持剥离前置六行方案说明与尾部分号、外提 JDBC 前置 <c>SET</c> / DuckDB 临时 <c>CREATE SECRET</c> 与顶层 <c>WITH</c> CTE，
     /// 并保守移除无 <c>LIMIT</c>/<c>OFFSET</c>/<c>FETCH</c>/<c>TOP</c> 伴随的最外层纯尾部 <c>ORDER BY</c>；
     /// 保留原有 <c>LIMIT</c>/<c>TOP</c> 供用户核对或删改。
     /// </remarks>
@@ -89,7 +89,7 @@ namespace DB2Sheet.Services
                 if (item.Depth != 0 || item.Token.Kind != SqlFormatTokenKind.Semicolon)
                     continue;
 
-                if (IsLeadingSetStatement(tokens, mainTokenStart, i))
+                if (IsLeadingSessionStatement(tokens, mainTokenStart, i))
                 {
                     string setSql = body.Substring(mainCharStart, item.Token.EndOffset - mainCharStart).Trim();
                     if (setSql.Length > 0)
@@ -187,11 +187,15 @@ namespace DB2Sheet.Services
             return current.TrimEnd();
         }
 
-        private static bool IsLeadingSetStatement(List<IndexedToken> tokens, int start, int semicolonIndex)
+        /// <summary>识别可外提的前置会话语句：SET 或 DuckDB 临时 CREATE [OR REPLACE] [TEMPORARY] SECRET（禁止 PERSISTENT）。</summary>
+        private static bool IsLeadingSessionStatement(List<IndexedToken> tokens, int start, int semicolonIndex)
         {
             if (start >= semicolonIndex)
                 return false;
-            if (!tokens[start].Token.IsKeyword("SET"))
+
+            bool isSet = tokens[start].Token.IsKeyword("SET");
+            bool isSecret = IsLeadingTemporarySecret(tokens, start, semicolonIndex);
+            if (!isSet && !isSecret)
                 return false;
 
             for (int i = start + 1; i < semicolonIndex; i++)
@@ -201,6 +205,21 @@ namespace DB2Sheet.Services
             }
 
             return true;
+        }
+
+        private static bool IsLeadingTemporarySecret(List<IndexedToken> tokens, int start, int semicolonIndex)
+        {
+            if (!tokens[start].Token.IsKeyword("CREATE"))
+                return false;
+
+            int p = start + 1;
+            if (p + 1 < semicolonIndex && tokens[p].Token.IsKeyword("OR") && tokens[p + 1].Token.IsKeyword("REPLACE"))
+                p += 2;
+            if (p < semicolonIndex && tokens[p].Token.IsKeyword("PERSISTENT"))
+                return false;
+            if (p < semicolonIndex && tokens[p].Token.IsKeyword("TEMPORARY"))
+                p++;
+            return p < semicolonIndex && tokens[p].Token.IsKeyword("SECRET");
         }
 
         private static int FindFinalQueryAfterCte(List<IndexedToken> tokens)

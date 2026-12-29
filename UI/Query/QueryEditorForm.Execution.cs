@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -329,8 +330,12 @@ namespace DB2Sheet.UI.Query
                 BufferedQueryResult result = _operationRunner.Run(
                     this, "执行", true,
                     (progress, token) => _queryBuffer.ExecuteAsync(request, Guid.NewGuid().ToString("N"), progress, token));
+                tab.CancelTotalRowCount();
                 tab.Preview = result;
                 tab.PreviewSql = sqlText;
+                tab.PreviewConnection = connection;
+                tab.PreviewTotalRows = null;
+                tab.PreviewTotalRowsError = null;
                 tab.HasPreview = true;
                 if (ActiveTab == tab)
                 {
@@ -343,6 +348,11 @@ namespace DB2Sheet.UI.Query
                         result.RowCount,
                         previewLimit)
                     : string.Format("执行完成，共 {0:N0} 行。", result.RowCount);
+                RefreshTotalRowCountStatus();
+                if (result.IsTruncated && _settings.Get(CoreSettings.AutoCountTruncatedPreview))
+                {
+                    StartTotalRowCount(tab);
+                }
                 ShowWorkspaceNotice(result.IsTruncated
                     ? string.Format("执行完成，共 {0:N0} 行（已达预览上限截断）", result.RowCount)
                     : string.Format("执行完成，共 {0:N0} 行", result.RowCount));
@@ -371,6 +381,162 @@ namespace DB2Sheet.UI.Query
                 _status.Text = "执行失败。";
             }
             UpdateCommandAvailability();
+        }
+
+        /// <summary>按当前页签的截断与后台统计状态刷新状态栏右侧总行数链接。</summary>
+        private void RefreshTotalRowCountStatus()
+        {
+            QueryTab tab = ActiveTab;
+            bool eligible = tab != null && !tab.IsStructure && tab.HasPreview
+                && tab.Preview != null && tab.Preview.IsTruncated
+                && !string.IsNullOrWhiteSpace(tab.PreviewSql);
+            if (!eligible)
+            {
+                _rowCountLink.Visible = false;
+                return;
+            }
+
+            _rowCountLink.Visible = true;
+            if (tab.IsCountingTotalRows)
+            {
+                _rowCountLink.IsLink = true;
+                _rowCountLink.Text = "正在统计总行数…（取消）";
+                _rowCountLink.ToolTipText = "正在后台统计完整查询总行数，不影响当前预览；点击取消。";
+            }
+            else if (tab.PreviewTotalRows.HasValue)
+            {
+                _rowCountLink.IsLink = false;
+                _rowCountLink.ForeColor = SystemColors.ControlText;
+                _rowCountLink.Text = string.Format("总行数：{0:N0}", tab.PreviewTotalRows.Value);
+                _rowCountLink.ToolTipText = string.Format(
+                    "完整查询共 {0:N0} 行（当前预览显示前 {1:N0} 行）。",
+                    tab.PreviewTotalRows.Value,
+                    tab.Preview.RowCount);
+            }
+            else if (!string.IsNullOrEmpty(tab.PreviewTotalRowsError))
+            {
+                _rowCountLink.IsLink = true;
+                _rowCountLink.Text = "总行数统计失败（重试）";
+                _rowCountLink.ToolTipText = "统计总行数失败：" + tab.PreviewTotalRowsError + "\r\n点击可重试。";
+            }
+            else
+            {
+                _rowCountLink.IsLink = true;
+                _rowCountLink.Text = "统计总行数";
+                _rowCountLink.ToolTipText = "点击在后台统计完整查询的总行数，不阻塞当前预览。";
+            }
+        }
+
+        private void RowCountLinkClick(object sender, EventArgs e)
+        {
+            QueryTab tab = ActiveTab;
+            if (tab == null) return;
+            if (tab.IsCountingTotalRows)
+            {
+                tab.CancelTotalRowCount();
+                RefreshTotalRowCountStatus();
+            }
+            else if (!tab.PreviewTotalRows.HasValue)
+            {
+                StartTotalRowCount(tab);
+            }
+        }
+
+        /// <summary>针对已截断预览在后台静默执行 <c>COUNT(*)</c>，不阻塞当前预览或弹出模态窗口。</summary>
+        private void StartTotalRowCount(QueryTab tab)
+        {
+            if (!tab.HasPreview || tab.Preview == null || !tab.Preview.IsTruncated
+                || tab.PreviewConnection == null || string.IsNullOrWhiteSpace(tab.PreviewSql))
+                return;
+
+            tab.CancelTotalRowCount();
+            SqlRowCountResult generated = SqlRowCountGenerator.Generate(tab.PreviewSql);
+            if (!generated.Success)
+            {
+                tab.PreviewTotalRowsError = generated.ErrorMessage;
+                RefreshTotalRowCountStatus();
+                return;
+            }
+
+            tab.PreviewTotalRows = null;
+            tab.PreviewTotalRowsError = null;
+            tab.IsCountingTotalRows = true;
+            CancellationTokenSource cts = new CancellationTokenSource();
+            tab.TotalRowCountCts = cts;
+            RefreshTotalRowCountStatus();
+
+            _ = RunTotalRowCountAsync(tab, tab.PreviewConnection, generated.Sql, cts);
+        }
+
+        private async Task RunTotalRowCountAsync(
+            QueryTab tab,
+            ConnectionProfileSnapshot connection,
+            string countSql,
+            CancellationTokenSource cts)
+        {
+            long? total = null;
+            Exception failure = null;
+            try
+            {
+                total = await ExecuteTotalRowCountAsync(
+                    connection,
+                    countSql,
+                    _settings.Get(CoreSettings.QueryTimeoutSeconds),
+                    cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // 用户取消或被新查询取代，不更新为错误。
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (!ReferenceEquals(tab.TotalRowCountCts, cts)) return;
+                    tab.IsCountingTotalRows = false;
+                    tab.TotalRowCountCts = null;
+                    cts.Dispose();
+                    if (total.HasValue) tab.PreviewTotalRows = total.Value;
+                    else if (failure != null) tab.PreviewTotalRowsError = failure.Message;
+                    if (ActiveTab == tab) RefreshTotalRowCountStatus();
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+                // 窗体在后台查询结束瞬间已销毁，忽略 UI 投递。
+            }
+        }
+
+        private async Task<long> ExecuteTotalRowCountAsync(
+            ConnectionProfileSnapshot connection,
+            string countSql,
+            int timeoutSeconds,
+            CancellationToken cancellationToken)
+        {
+            DataSourceRequest request = new DataSourceRequest(
+                connection,
+                countSql,
+                ExecutionPurpose.Export,
+                rowLimit: 1,
+                blockSize: 1,
+                timeoutSeconds: timeoutSeconds);
+            using (IDataResultStream stream = await _executionService.ExecuteAsync(
+                request,
+                Guid.NewGuid().ToString("N"),
+                null,
+                cancellationToken).ConfigureAwait(false))
+            {
+                ResultBlock block = await stream.ReadBlockAsync(1, cancellationToken).ConfigureAwait(false);
+                if (block.RowCount == 0 || block.Values[0, 0] == null)
+                    throw new InvalidOperationException("统计查询未返回行数。");
+                return Convert.ToInt64(block.Values[0, 0]);
+            }
         }
 
         /// <summary>两个预览入口共用的导入流程；选项确认后捕获可见排序缓存和配套 SQL，不再查询。</summary>
