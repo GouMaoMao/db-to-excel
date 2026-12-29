@@ -335,6 +335,16 @@ namespace DB2Sheet.Providers
             return Task.CompletedTask;
         }
 
+        /// <summary>拆分需在主查询前独立执行的会话前置语句；默认不拆分，原样作为单条查询执行。</summary>
+        /// <param name="queryText">已通过校验的完整 SQL 文本。</param>
+        /// <param name="leadingStatements">按执行顺序返回的前置非查询语句；无前置语句时为 <see langword="null"/>。</param>
+        /// <returns>最终用于读取结果集的主查询语句。</returns>
+        protected virtual string SplitLeadingSessionStatements(string queryText, out IReadOnlyList<string> leadingStatements)
+        {
+            leadingStatements = null;
+            return queryText;
+        }
+
         /// <summary>在预览查询前设置会话级行数上限。默认不限制；连接在查询结束后释放。</summary>
         /// <param name="connection">已打开的连接。</param>
         /// <param name="rowLimit">服务端最多返回的行数，含用于判断截断的额外一行。</param>
@@ -405,6 +415,18 @@ namespace DB2Sheet.Providers
                     IsIndeterminate = true
                 });
                 await ConfigureReadOnlySessionAsync(connection, cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<string> leadingStatements;
+                string executionSql = SplitLeadingSessionStatements(request.QueryText, out leadingStatements);
+                if (leadingStatements != null && leadingStatements.Count > 0)
+                {
+                    foreach (string statement in leadingStatements)
+                    {
+                        using (DbCommand sessionCommand = CreateCommand(connection, statement, request.TimeoutSeconds))
+                        {
+                            await sessionCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                }
                 if (request.Purpose == ExecutionPurpose.Preview && request.RowLimit > 0)
                 {
                     int serverLimit = request.RowLimit < int.MaxValue ? request.RowLimit + 1 : int.MaxValue;
@@ -418,7 +440,7 @@ namespace DB2Sheet.Providers
                     Message = "正在执行只读查询…",
                     IsIndeterminate = true
                 });
-                command = CreateCommand(connection, request.QueryText, request.TimeoutSeconds);
+                command = CreateCommand(connection, executionSql, request.TimeoutSeconds);
                 reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
                 IReadOnlyList<ResultColumn> columns = await ReadResultColumnsAsync(
                     request, reader, cancellationToken).ConfigureAwait(false);

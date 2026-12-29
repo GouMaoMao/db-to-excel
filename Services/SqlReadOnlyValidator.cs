@@ -52,9 +52,15 @@ namespace DB2Sheet.Services
             }
 
             string trimmed = cleaned.Trim();
-            if (string.Equals(providerId, "jdbc", StringComparison.OrdinalIgnoreCase))
+            bool isJdbc = string.Equals(providerId, "jdbc", StringComparison.OrdinalIgnoreCase);
+            bool isDuckDb = string.Equals(providerId, "duckdb", StringComparison.OrdinalIgnoreCase);
+            if (isJdbc)
             {
                 errors.AddRange(ValidateJdbcStatements(trimmed));
+            }
+            else if (isDuckDb)
+            {
+                errors.AddRange(ValidateDuckDbStatements(trimmed));
             }
             else
             {
@@ -62,18 +68,28 @@ namespace DB2Sheet.Services
             }
 
             string analyzed = trimmed.TrimEnd(';').Trim();
-            MatchCollection matches = Regex.Matches(analyzed, @"[A-Za-z_][A-Za-z0-9_$]*");
-            List<string> tokens = matches.Cast<Match>().Select(match => match.Value).ToList();
-            if (!string.Equals(providerId, "jdbc", StringComparison.OrdinalIgnoreCase) &&
+            List<string> tokens = ExtractTokens(analyzed);
+            if (!isJdbc && !isDuckDb &&
                 (tokens.Count == 0 || !IsReadOnlyCommand(tokens[0])))
             {
                 errors.Add(AllowedStatementMessage);
             }
 
-            string forbidden = FindForbiddenToken(tokens);
-            if (forbidden != null)
+            if (isDuckDb)
             {
-                errors.Add("查询包含不允许的关键字：" + forbidden.ToUpperInvariant());
+                string forbidden = FindDuckDbForbiddenToken(trimmed);
+                if (forbidden != null)
+                {
+                    errors.Add("查询包含不允许的关键字：" + forbidden.ToUpperInvariant());
+                }
+            }
+            else
+            {
+                string forbidden = FindForbiddenToken(tokens);
+                if (forbidden != null)
+                {
+                    errors.Add("查询包含不允许的关键字：" + forbidden.ToUpperInvariant());
+                }
             }
 
             if (tokens.Any(token => token.Equals("into", StringComparison.OrdinalIgnoreCase)))
@@ -170,6 +186,184 @@ namespace DB2Sheet.Services
             }
 
             return errors;
+        }
+
+        /// <summary>
+        /// DuckDB 允许在最终只读查询前使用若干条 <c>SET</c> 或临时 <c>CREATE [OR REPLACE] [TEMPORARY] SECRET</c> 语句（例如配置 OSS/S3 凭据）。
+        /// </summary>
+        /// <remarks>
+        /// 仅豁免前置 <c>CREATE [OR REPLACE] [TEMPORARY] SECRET</c> 语句，禁止 <c>PERSISTENT</c> 持久化密钥，
+        /// 也禁止 <c>CREATE TABLE</c> 等其他任何写入或 DDL 语句。
+        /// </remarks>
+        private static IReadOnlyList<string> ValidateDuckDbStatements(string trimmed)
+        {
+            List<string> errors = new List<string>();
+            List<string> statements = SplitTopLevelStatements(trimmed);
+            if (statements.Count == 0)
+            {
+                errors.Add(AllowedStatementMessage);
+                return errors;
+            }
+
+            bool sawQuery = false;
+            bool sawInvalid = false;
+            foreach (string statement in statements)
+            {
+                List<string> tokens = ExtractTokens(statement);
+                if (tokens.Count == 0)
+                {
+                    sawInvalid = true;
+                    errors.Add(AllowedStatementMessage);
+                    continue;
+                }
+
+                string first = tokens[0];
+                bool isSet = first.Equals("set", StringComparison.OrdinalIgnoreCase);
+                bool isSecret = IsDuckDbTemporarySecretPrefix(tokens, out _);
+                bool isQuery = IsReadOnlyCommand(first);
+                if (isSet || isSecret)
+                {
+                    if (sawQuery)
+                    {
+                        errors.Add("SET 或 CREATE SECRET 只能出现在查询之前。");
+                    }
+
+                    continue;
+                }
+
+                if (!isQuery)
+                {
+                    sawInvalid = true;
+                    errors.Add(AllowedStatementMessage);
+                    continue;
+                }
+
+                if (sawQuery)
+                {
+                    errors.Add("仅允许执行单条查询语句。");
+                    continue;
+                }
+
+                sawQuery = true;
+            }
+
+            if (!sawQuery && !sawInvalid)
+            {
+                errors.Add("DuckDB 允许在查询前使用 SET 或临时 CREATE SECRET，但最后必须是一条只读查询或元数据命令。语句之间请用分号分开。");
+            }
+
+            return errors;
+        }
+
+        /// <summary>按括号深度 0 处的分号切分清理后的语句列表，忽略末尾空片段。</summary>
+        private static List<string> SplitTopLevelStatements(string cleaned)
+        {
+            List<string> statements = new List<string>();
+            int depth = 0;
+            int start = 0;
+            for (int index = 0; index < cleaned.Length; index++)
+            {
+                char ch = cleaned[index];
+                if (ch == '(')
+                {
+                    depth++;
+                }
+                else if (ch == ')' && depth > 0)
+                {
+                    depth--;
+                }
+                else if (ch == ';' && depth == 0)
+                {
+                    string part = cleaned.Substring(start, index - start).Trim();
+                    if (part.Length > 0) statements.Add(part);
+                    start = index + 1;
+                }
+            }
+
+            if (start < cleaned.Length)
+            {
+                string tail = cleaned.Substring(start).Trim();
+                if (tail.Length > 0) statements.Add(tail);
+            }
+
+            return statements;
+        }
+
+        /// <summary>提取清理后文本中的标识符与关键字词元。</summary>
+        private static List<string> ExtractTokens(string text)
+        {
+            MatchCollection matches = Regex.Matches(text ?? string.Empty, @"[A-Za-z_][A-Za-z0-9_$]*");
+            return matches.Cast<Match>().Select(match => match.Value).ToList();
+        }
+
+        /// <summary>
+        /// 判断语句是否以 <c>CREATE [OR REPLACE] [TEMPORARY] SECRET</c> 开头；禁止 <c>PERSISTENT</c> 写入磁盘。
+        /// </summary>
+        private static bool IsDuckDbTemporarySecretPrefix(IReadOnlyList<string> tokens, out int exemptPrefixCount)
+        {
+            exemptPrefixCount = 0;
+            if (tokens == null || tokens.Count < 2) return false;
+            if (!tokens[0].Equals("create", StringComparison.OrdinalIgnoreCase)) return false;
+
+            int index = 1;
+            if (index + 1 < tokens.Count &&
+                tokens[index].Equals("or", StringComparison.OrdinalIgnoreCase) &&
+                tokens[index + 1].Equals("replace", StringComparison.OrdinalIgnoreCase))
+            {
+                index += 2;
+            }
+
+            if (index < tokens.Count && tokens[index].Equals("persistent", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (index < tokens.Count && tokens[index].Equals("temporary", StringComparison.OrdinalIgnoreCase))
+            {
+                index++;
+            }
+
+            if (index >= tokens.Count || !tokens[index].Equals("secret", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // 仅豁免开头的 CREATE [OR REPLACE]；SECRET 之后的任何禁用关键字仍照常拦截。
+            exemptPrefixCount = index;
+            return true;
+        }
+
+        /// <summary>逐句检查 DuckDB 禁用关键字，仅对合法前置 <c>CREATE [OR REPLACE] [TEMPORARY] SECRET</c> 豁免句首前缀。</summary>
+        private static string FindDuckDbForbiddenToken(string trimmed)
+        {
+            List<string> statements = SplitTopLevelStatements(trimmed);
+            for (int stmtIndex = 0; stmtIndex < statements.Count; stmtIndex++)
+            {
+                List<string> tokens = ExtractTokens(statements[stmtIndex]);
+                if (tokens.Count == 0) continue;
+
+                int startIndex = 0;
+                if (stmtIndex < statements.Count - 1 && IsDuckDbTemporarySecretPrefix(tokens, out int exemptCount))
+                {
+                    startIndex = exemptCount;
+                }
+                else if (tokens.Count > 1 &&
+                    tokens[0].Equals("show", StringComparison.OrdinalIgnoreCase) &&
+                    tokens[1].Equals("create", StringComparison.OrdinalIgnoreCase))
+                {
+                    startIndex = 2;
+                }
+
+                for (int index = startIndex; index < tokens.Count; index++)
+                {
+                    if (ForbiddenTokens.Contains(tokens[index]))
+                    {
+                        return tokens[index];
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>提取清理后语句中第一个符合词元规则的单词；找不到时返回空字符串。</summary>

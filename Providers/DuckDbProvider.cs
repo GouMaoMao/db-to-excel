@@ -87,6 +87,125 @@ namespace DB2Sheet.Providers
             return new DuckDBConnection(builder.ConnectionString);
         }
 
+        /// <summary>将 DuckDB 前置会话语句（如 <c>CREATE SECRET</c> 或 <c>SET</c>）与最终查询拆分，避免驱动把前置成功标记当成结果集返回。</summary>
+        /// <param name="queryText">已通过校验的 DuckDB SQL 文本。</param>
+        /// <param name="leadingStatements">按顺序先执行的前置语句；单条查询时为 <see langword="null"/>。</param>
+        /// <returns>最终查询语句原文。</returns>
+        protected override string SplitLeadingSessionStatements(string queryText, out IReadOnlyList<string> leadingStatements)
+        {
+            leadingStatements = null;
+            if (string.IsNullOrWhiteSpace(queryText)) return queryText;
+
+            List<string> parts = SplitRawTopLevelStatements(queryText);
+            if (parts.Count <= 1) return queryText;
+
+            List<string> prefix = new List<string>(parts.Count - 1);
+            for (int i = 0; i < parts.Count - 1; i++)
+            {
+                prefix.Add(parts[i]);
+            }
+
+            leadingStatements = prefix.AsReadOnly();
+            return parts[parts.Count - 1];
+        }
+
+        /// <summary>按引号、美元引号、注释和括号深度切分顶层分号分隔的原始语句。</summary>
+        private static List<string> SplitRawTopLevelStatements(string sql)
+        {
+            List<string> statements = new List<string>();
+            int depth = 0;
+            int start = 0;
+
+            for (int i = 0; i < sql.Length; i++)
+            {
+                char ch = sql[i];
+                char next = i + 1 < sql.Length ? sql[i + 1] : '\0';
+
+                if (ch == '-' && next == '-')
+                {
+                    i += 2;
+                    while (i < sql.Length && sql[i] != '\r' && sql[i] != '\n') i++;
+                    continue;
+                }
+
+                if (ch == '/' && next == '*')
+                {
+                    i += 2;
+                    while (i < sql.Length)
+                    {
+                        if (i + 1 < sql.Length && sql[i] == '*' && sql[i + 1] == '/')
+                        {
+                            i++;
+                            break;
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+
+                if (ch == '\'' || ch == '"')
+                {
+                    char quote = ch;
+                    for (i++; i < sql.Length; i++)
+                    {
+                        if (sql[i] == quote)
+                        {
+                            if (i + 1 < sql.Length && sql[i + 1] == quote)
+                            {
+                                i++;
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                    continue;
+                }
+
+                if (ch == '$' && TryMatchDollarTag(sql, i, out string tag))
+                {
+                    int close = sql.IndexOf(tag, i + tag.Length, StringComparison.Ordinal);
+                    if (close >= 0)
+                    {
+                        i = close + tag.Length - 1;
+                        continue;
+                    }
+                }
+
+                if (ch == '(')
+                {
+                    depth++;
+                }
+                else if (ch == ')' && depth > 0)
+                {
+                    depth--;
+                }
+                else if (ch == ';' && depth == 0)
+                {
+                    string part = sql.Substring(start, i - start).Trim();
+                    if (part.Length > 0) statements.Add(part);
+                    start = i + 1;
+                }
+            }
+
+            if (start < sql.Length)
+            {
+                string tail = sql.Substring(start).Trim();
+                if (tail.Length > 0) statements.Add(tail);
+            }
+
+            return statements;
+        }
+
+        private static bool TryMatchDollarTag(string sql, int start, out string tag)
+        {
+            tag = null;
+            int end = start + 1;
+            while (end < sql.Length && (char.IsLetterOrDigit(sql[end]) || sql[end] == '_')) end++;
+            if (end >= sql.Length || sql[end] != '$') return false;
+            tag = sql.Substring(start, end - start + 1);
+            return true;
+        }
+
         /// <inheritdoc/>
         public override Task<IReadOnlyList<DatabaseMetadata>> GetDatabasesAsync(
             ConnectionProfileSnapshot profile,

@@ -95,6 +95,26 @@ ORDER BY 总金额 DESC;
 
 把多段这样的汇总 SQL 放进工作簿的 `SQL` 工作表，也能直接用「**批量刷新**」一键更新多张报表。
 
+### 2.4 查询阿里云 OSS / S3 上的 Parquet
+
+可以直接在查询前用临时 `CREATE OR REPLACE SECRET` 配置 OSS 凭据，再执行 `SELECT`（**注意需选中整段 SQL 一起执行**）：
+
+```sql
+CREATE OR REPLACE SECRET oss_secret (
+  TYPE s3,
+  PROVIDER config,
+  KEY_ID '你的AK',
+  SECRET '你的SK',
+  REGION 'cn-beijing',
+  ENDPOINT 'oss-cn-beijing.aliyuncs.com',
+  URL_STYLE 'vhost',
+  USE_SSL true
+);
+SELECT * FROM read_parquet('s3://bucket-name/path/file.parquet');
+```
+
+> 密钥仅在当次查询的内存会话中生效，不写入磁盘；首次查询 `s3://` 会自动下载加载 `httpfs` 扩展。
+
 ## 3. 常见问题
 
 | 问题 | 解决办法 |

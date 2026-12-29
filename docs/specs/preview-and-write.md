@@ -4,7 +4,7 @@
 
 ## 执行范围与上限
 
-- **语句范围**：「执行」与「执行并导入Excel」优先取选区，否则取光标所在单条语句（支持 JDBC 前置 `SET` + 单条只读查询）。预览入口与直接导入入口发起后在行号左侧绘制 3px 系统高亮竖条标记本次执行范围。
+- **语句范围**：「执行」与「执行并导入Excel」优先取选区，否则取光标所在单条语句（支持 JDBC 前置 `SET`、DuckDB 前置 `SET` 或临时 `CREATE [OR REPLACE] [TEMPORARY] SECRET` + 单条只读查询，禁止 `PERSISTENT` 密钥）。预览入口与直接导入入口发起后在行号左侧绘制 3px 系统高亮竖条标记本次执行范围。
 - **Unicode 空格规范化**：所有用户 SQL 执行前，在统一执行边界将引号与注释外的 Unicode 空格分隔符（Zs）转为普通 ASCII 空格，仅修改执行副本，不改源文本、SQL 文件与快照。
 - **服务端预览限行（`SqlPreviewLimit`）**：仅 `ExecutionPurpose.Preview && RowLimit > 0` 时，先校验原 SQL 只读性，再按 N+1 改写执行副本（多余 1 行用于准确判断截断，恰好 N 行不报截断）：
   - 内置 MySQL、PostgreSQL、SQLite、DuckDB 对可确认的 `SELECT`/`WITH`/集合查询添加或收紧最外层 `LIMIT`；内置 SQL Server 使用会话 `SET ROWCOUNT N+1`。

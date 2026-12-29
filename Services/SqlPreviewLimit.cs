@@ -70,12 +70,12 @@ namespace DB2Sheet.Services
             for (int i = 0; i < end; i++)
             {
                 if (tokens[i].Text != ";") continue;
-                if (!jdbc || i == start || !tokens[start].Is("SET"))
-                    return Fallback(sql, "仅支持单个查询及 JDBC 前置 SET。");
-                // SET 只作不透明前缀保留；不能让无分隔的查询隐藏在前缀内。
+                if (i == start || !IsAllowedLeadingStatement(tokens, start, i, jdbc, dialect))
+                    return Fallback(sql, "仅支持单个查询及许可的前置会话语句。");
+                // 前置会话语句只作不透明前缀保留；不能让无分隔的查询隐藏在前缀内。
                 for (int j = start + 1; j < i; j++)
                     if (tokens[j].Depth == 0 && (tokens[j].Is("SELECT") || tokens[j].Is("WITH")))
-                        return Fallback(sql, "不能确认 SET 前缀的语句边界。");
+                        return Fallback(sql, "不能确认前置语句的边界。");
                 start = i + 1;
             }
             int select = FindSelect(tokens, start, end, 0);
@@ -100,6 +100,21 @@ namespace DB2Sheet.Services
             for (int i = select; i < end; i++) if (tokens[i].Depth == 0) outer.Add(tokens[i]);
             if (dialect == Dialect.SqlServer) return PrepareTop(sql, outer, limit);
             return PrepareLimit(sql, outer, dialect, limit);
+        }
+
+        /// <summary>判断是否允许在最终查询之前出现的前置会话语句（JDBC 的 SET，或 DuckDB 的 SET / 临时 CREATE SECRET）。</summary>
+        private static bool IsAllowedLeadingStatement(List<Token> tokens, int start, int end, bool jdbc, Dialect dialect)
+        {
+            if (jdbc) return tokens[start].Is("SET");
+            if (dialect != Dialect.DuckDb) return false;
+            if (tokens[start].Is("SET")) return true;
+            if (!tokens[start].Is("CREATE")) return false;
+
+            int p = start + 1;
+            if (p + 1 < end && tokens[p].Is("OR") && tokens[p + 1].Is("REPLACE")) p += 2;
+            if (p < end && tokens[p].Is("PERSISTENT")) return false;
+            if (p < end && tokens[p].Is("TEMPORARY")) p++;
+            return p < end && tokens[p].Is("SECRET");
         }
 
         /// <summary>使用项目提供程序标识及 JDBC 精确驱动白名单选择方言。</summary>
