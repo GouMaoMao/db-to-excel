@@ -193,7 +193,7 @@ namespace DB2Sheet.Providers
         /// <returns>读取结果。</returns>
         /// <remarks>打开前报告「正在打开数据库连接」。校验失败直接抛出，不先报告打开。不写地址、密码或 SQL。连接由本方法释放；失败或取消时释放异常不得覆盖原异常。</remarks>
         /// <exception cref="InvalidOperationException">连接方案未通过校验。</exception>
-        protected async Task<T> OpenAndReadAsync<T>(
+        protected Task<T> OpenAndReadAsync<T>(
             ConnectionProfileSnapshot profile,
             IProgress<OperationProgress> progress,
             CancellationToken cancellationToken,
@@ -206,28 +206,31 @@ namespace DB2Sheet.Providers
                 throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
             }
 
-            ReportCatalog(progress, profile.Name, OperationStage.Connecting, "正在打开数据库连接…");
-            DbConnection connection = CreateConnection(profile);
-            T result;
-            try
+            return Task.Run(async () =>
             {
-                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-                if (read != null && !string.IsNullOrEmpty(readingMessage))
+                ReportCatalog(progress, profile.Name, OperationStage.Connecting, "正在打开数据库连接…");
+                DbConnection connection = CreateConnection(profile);
+                T result;
+                try
                 {
-                    ReportCatalog(progress, profile.Name, OperationStage.Reading, readingMessage);
+                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    if (read != null && !string.IsNullOrEmpty(readingMessage))
+                    {
+                        ReportCatalog(progress, profile.Name, OperationStage.Reading, readingMessage);
+                    }
+
+                    result = read == null ? default(T) : await read(connection, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    try { connection?.Dispose(); }
+                    catch (Exception) { /* 失败或取消时仅清理自有连接，保留打开或读取的原始异常。 */ }
+                    throw;
                 }
 
-                result = read == null ? default(T) : await read(connection, cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                try { connection?.Dispose(); }
-                catch (Exception) { /* 失败或取消时仅清理自有连接，保留打开或读取的原始异常。 */ }
-                throw;
-            }
-
-            connection?.Dispose();
-            return result;
+                connection?.Dispose();
+                return result;
+            }, cancellationToken);
         }
 
         /// <summary>先读带注释的表和视图。这次查询失败时报告并改读名称。</summary>
@@ -291,16 +294,19 @@ namespace DB2Sheet.Providers
             CancellationToken cancellationToken);
 
         /// <inheritdoc/>
-        public async Task<DatabaseTableStructure> GetTableStructureAsync(
+        public Task<DatabaseTableStructure> GetTableStructureAsync(
             ConnectionProfileSnapshot profile, string databaseName, DatabaseObjectMetadata databaseObject, CancellationToken cancellationToken)
         {
             if (databaseObject == null) throw new ArgumentNullException(nameof(databaseObject));
-            using (DbConnection connection = CreateConnection(CreateDatabaseSnapshot(profile, databaseName)))
+            return Task.Run(async () =>
             {
-                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-                IReadOnlyList<DatabaseColumnMetadata> columns = await ReadStructureColumnsAsync(connection, databaseObject, cancellationToken).ConfigureAwait(false);
-                return await DatabaseStructureReader.ReadAsync(connection, ProviderId, databaseObject, columns, cancellationToken).ConfigureAwait(false);
-            }
+                using (DbConnection connection = CreateConnection(CreateDatabaseSnapshot(profile, databaseName)))
+                {
+                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    IReadOnlyList<DatabaseColumnMetadata> columns = await ReadStructureColumnsAsync(connection, databaseObject, cancellationToken).ConfigureAwait(false);
+                    return await DatabaseStructureReader.ReadAsync(connection, ProviderId, databaseObject, columns, cancellationToken).ConfigureAwait(false);
+                }
+            }, cancellationToken);
         }
 
         /// <summary>在结构查看已打开的连接上复用基础列读取；连接由结构调用释放。</summary>
@@ -376,7 +382,7 @@ namespace DB2Sheet.Providers
         }
 
         /// <inheritdoc/>
-        public virtual async Task<IDataResultStream> ExecuteAsync(
+        public virtual Task<IDataResultStream> ExecuteAsync(
             DataSourceRequest request,
             IProgress<OperationProgress> progress,
             CancellationToken cancellationToken)
@@ -393,91 +399,124 @@ namespace DB2Sheet.Providers
                 throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
             }
 
-            DbConnection connection = null;
-            DbCommand command = null;
-            DbDataReader reader = null;
-            try
+            return Task.Run<IDataResultStream>(async () =>
             {
-                progress?.Report(new OperationProgress
+                DbConnection connection = null;
+                DbCommand command = null;
+                DbDataReader reader = null;
+                try
                 {
-                    Stage = OperationStage.Connecting,
-                    ConnectionName = request.Connection.Name,
-                    Message = "正在连接数据源…",
-                    IsIndeterminate = true
-                });
-                connection = CreateConnection(request.Connection);
-                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-                progress?.Report(new OperationProgress
-                {
-                    Stage = OperationStage.Connecting,
-                    ConnectionName = request.Connection.Name,
-                    Message = "数据源连接已建立，正在配置只读会话…",
-                    IsIndeterminate = true
-                });
-                await ConfigureReadOnlySessionAsync(connection, cancellationToken).ConfigureAwait(false);
-                IReadOnlyList<string> leadingStatements;
-                string executionSql = SplitLeadingSessionStatements(request.QueryText, out leadingStatements);
-                if (leadingStatements != null && leadingStatements.Count > 0)
-                {
-                    foreach (string statement in leadingStatements)
+                    progress?.Report(new OperationProgress
                     {
-                        using (DbCommand sessionCommand = CreateCommand(connection, statement, request.TimeoutSeconds))
+                        Stage = OperationStage.Connecting,
+                        ConnectionName = request.Connection.Name,
+                        Message = "正在连接数据源…",
+                        IsIndeterminate = true
+                    });
+                    connection = CreateConnection(request.Connection);
+                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    progress?.Report(new OperationProgress
+                    {
+                        Stage = OperationStage.Connecting,
+                        ConnectionName = request.Connection.Name,
+                        Message = "数据源连接已建立，正在配置只读会话…",
+                        IsIndeterminate = true
+                    });
+                    await ConfigureReadOnlySessionAsync(connection, cancellationToken).ConfigureAwait(false);
+                    IReadOnlyList<string> leadingStatements;
+                    string executionSql = SplitLeadingSessionStatements(request.QueryText, out leadingStatements);
+                    if (leadingStatements != null && leadingStatements.Count > 0)
+                    {
+                        progress?.Report(new OperationProgress
                         {
-                            await sessionCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                            Stage = OperationStage.Connecting,
+                            ConnectionName = request.Connection.Name,
+                            Message = "正在应用前置会话配置…",
+                            IsIndeterminate = true
+                        });
+                        foreach (string statement in leadingStatements)
+                        {
+                            using (DbCommand sessionCommand = CreateCommand(connection, statement, request.TimeoutSeconds))
+                            using (cancellationToken.Register(() => CancelQuietly(sessionCommand)))
+                            {
+                                await sessionCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                            }
                         }
                     }
-                }
-                if (request.Purpose == ExecutionPurpose.Preview && request.RowLimit > 0)
-                {
-                    int serverLimit = request.RowLimit < int.MaxValue ? request.RowLimit + 1 : int.MaxValue;
-                    await ApplyPreviewRowLimitAsync(connection, serverLimit, cancellationToken).ConfigureAwait(false);
-                }
+                    if (request.Purpose == ExecutionPurpose.Preview && request.RowLimit > 0)
+                    {
+                        int serverLimit = request.RowLimit < int.MaxValue ? request.RowLimit + 1 : int.MaxValue;
+                        await ApplyPreviewRowLimitAsync(connection, serverLimit, cancellationToken).ConfigureAwait(false);
+                    }
 
-                progress?.Report(new OperationProgress
+                    progress?.Report(new OperationProgress
+                    {
+                        Stage = OperationStage.Executing,
+                        ConnectionName = request.Connection.Name,
+                        Message = "正在执行只读查询…",
+                        IsIndeterminate = true
+                    });
+                    command = CreateCommand(connection, executionSql, request.TimeoutSeconds);
+                    using (cancellationToken.Register(() => CancelQuietly(command)))
+                    {
+                        reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    IReadOnlyList<ResultColumn> columns = await ReadResultColumnsAsync(
+                        request, reader, cancellationToken).ConfigureAwait(false);
+                    progress?.Report(new OperationProgress
+                    {
+                        Stage = OperationStage.Reading,
+                        ConnectionName = request.Connection.Name,
+                        Message = string.Format("查询已返回，检测到 {0:N0} 个字段，开始读取结果…", reader.FieldCount),
+                        IsIndeterminate = true
+                    });
+                    return new DatabaseResultStream(
+                        connection,
+                        command,
+                        reader,
+                        columns,
+                        request.RowLimit,
+                        progress,
+                        cancellationToken,
+                        _logger);
+                }
+                catch
                 {
-                    Stage = OperationStage.Executing,
-                    ConnectionName = request.Connection.Name,
-                    Message = "正在执行只读查询…",
-                    IsIndeterminate = true
-                });
-                command = CreateCommand(connection, executionSql, request.TimeoutSeconds);
-                reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
-                IReadOnlyList<ResultColumn> columns = await ReadResultColumnsAsync(
-                    request, reader, cancellationToken).ConfigureAwait(false);
-                progress?.Report(new OperationProgress
-                {
-                    Stage = OperationStage.Reading,
-                    ConnectionName = request.Connection.Name,
-                    Message = string.Format("查询已返回，检测到 {0:N0} 个字段，开始读取结果…", reader.FieldCount),
-                    IsIndeterminate = true
-                });
-                return new DatabaseResultStream(
-                    connection,
-                    command,
-                    reader,
-                    columns,
-                    request.RowLimit,
-                    progress,
-                    cancellationToken,
-                    _logger);
-            }
-            catch
+                    if (reader != null)
+                    {
+                        try
+                        {
+                            reader.Dispose();
+                        }
+                        catch (Exception)
+                        {
+                            // 失败路径上读取器可能已随命令关闭。
+                        }
+                    }
+
+                    command?.Dispose();
+                    connection?.Dispose();
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    throw;
+                }
+            }, cancellationToken);
+        }
+
+        /// <summary>尝试取消正在执行的数据库命令；取消阶段异常不覆盖主流程状态。</summary>
+        private static void CancelQuietly(DbCommand command)
+        {
+            if (command == null) return;
+            try
             {
-                if (reader != null)
-                {
-                    try
-                    {
-                        reader.Dispose();
-                    }
-                    catch (Exception)
-                    {
-                        // 失败路径上读取器可能已随命令关闭。
-                    }
-                }
-
-                command?.Dispose();
-                connection?.Dispose();
-                throw;
+                command.Cancel();
+            }
+            catch (Exception)
+            {
+                // 命令可能已完成或连接已关闭，取消清理路径不向外抛错。
             }
         }
 
