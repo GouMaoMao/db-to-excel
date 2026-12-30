@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DB2Sheet.UI.Query;
-using DB2Sheet.UI.Shared.Forms;
 using DB2Sheet.UI.Shared.Presentation;
 
 namespace DB2Sheet.Services
@@ -43,7 +42,6 @@ namespace DB2Sheet.Services
                     if (_disposed) return;
                     SqlSyntax.WarmUp();
                     DatabaseTreeImageCatalog.WarmUp();
-                    OpeningBannerForm.WarmUp();
                     _ = HostEnvironmentInfo.ReadAsync();
                 }
                 catch (Exception)
