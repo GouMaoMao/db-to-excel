@@ -119,6 +119,7 @@ namespace DB2Sheet.UI.Query
             }
 
             RebuildPreviewRowNumbers();
+            RefreshPreviewStatus();
             _preview.Invalidate();
         }
 
@@ -147,6 +148,7 @@ namespace DB2Sheet.UI.Query
             }
 
             _previewVisibleNumbers = numbers;
+            _previewVisibleRowCount = visible;
         }
 
 

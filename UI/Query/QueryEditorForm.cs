@@ -52,7 +52,11 @@ namespace DB2Sheet.UI.Query
         private readonly FilterBox _schemeFilter;
         private FilterBox _previewFilter;
         private int[] _previewVisibleNumbers = new int[0];
+        private int _previewVisibleRowCount;
         private string _previewKeyword = string.Empty;
+        private Panel _previewFooter;
+        private Label _previewSummary;
+        private LinkLabel _previewRowCountLink;
         private readonly Panel _schemeEmpty;
         private readonly Button _schemeNewButton;
         private readonly Button _schemeImportButton;
@@ -74,7 +78,6 @@ namespace DB2Sheet.UI.Query
         private readonly Font _sqlLimitHintFont;
         private readonly Action<IWin32Window, string> _openSetting;
         private readonly ToolStripStatusLabel _status;
-        private readonly ToolStripStatusLabel _rowCountLink;
         // 工作区分栏与窗体拥有的绘制资源。
         private readonly SplitContainer _workspace;
         private readonly SplitContainer _leftSplit;
@@ -253,16 +256,6 @@ namespace DB2Sheet.UI.Query
             _previewHeaderTypeFont = AppPresentation.CreateUiFont(8.25f, FontStyle.Italic);
             _preview = CreatePreviewGrid(_previewFont, _previewHeaderFont);
             _status = new ToolStripStatusLabel { Text = "就绪。", ForeColor = SystemColors.GrayText, Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-            _rowCountLink = new ToolStripStatusLabel
-            {
-                Visible = false,
-                LinkColor = AppPresentation.LinkColor,
-                ActiveLinkColor = AppPresentation.LinkColor,
-                VisitedLinkColor = AppPresentation.LinkColor,
-                LinkBehavior = LinkBehavior.HoverUnderline,
-                Padding = new Padding(8, 0, 8, 0)
-            };
-            _rowCountLink.Click += RowCountLinkClick;
             _previewMenu = BuildPreviewMenu();
             _preview.ContextMenuStrip = _previewMenu;
             _preview.FontChanged += (sender, args) => MeasurePreviewRows();
@@ -344,6 +337,7 @@ namespace DB2Sheet.UI.Query
             _previewFilter.ApplyRequested += (sender, args) => ApplyPreviewFilter();
             Panel previewPanel = new Panel { Dock = DockStyle.Fill, BackColor = SystemColors.Control };
             previewPanel.Controls.Add(_preview);
+            previewPanel.Controls.Add(PreviewFooter());
             previewPanel.Controls.Add(PreviewHeader());
 
             _resultsSplit = new SplitContainer
@@ -400,9 +394,8 @@ namespace DB2Sheet.UI.Query
             _workspace.Panel1.Controls.Add(_leftSplit);
             _workspace.Panel2.Controls.Add(_editorSplit);
 
-            StatusStrip statusStrip = new StatusStrip { Dock = DockStyle.Bottom, SizingGrip = false, ShowItemToolTips = true };
+            StatusStrip statusStrip = new StatusStrip { Dock = DockStyle.Bottom, SizingGrip = false };
             statusStrip.Items.Add(_status);
-            statusStrip.Items.Add(_rowCountLink);
             _completionCatalog.StateChanged += CompletionStateChanged;
 
             Controls.Add(_workspace);
@@ -1003,7 +996,7 @@ namespace DB2Sheet.UI.Query
             SyncProfileSelection(tab);
             RefreshAiReference();
             UpdateCommandAvailability();
-            RefreshTotalRowCountStatus();
+            RefreshPreviewStatus();
         }
 
         /// <summary>将共享编辑器挂载到当前页签文档，没有页签时显示最近查询首页。</summary>
@@ -1041,7 +1034,7 @@ namespace DB2Sheet.UI.Query
             _status.Text = "恢复最近关闭的未保存查询，或新建查询。";
             RefreshAiReference();
             UpdateCommandAvailability();
-            RefreshTotalRowCountStatus();
+            RefreshPreviewStatus();
         }
 
         /// <summary>把方案名、未保存标记和关闭空位写进页签文字。系统按这段文字计算宽度，标记另画。</summary>
@@ -1205,7 +1198,9 @@ namespace DB2Sheet.UI.Query
             _sharedEditor.Visible = false;
             ClearPreviewGrid();
             _previewVisibleNumbers = new int[0];
+            _previewVisibleRowCount = 0;
             _previewKeyword = string.Empty;
+            RefreshPreviewStatus();
             _resultsSplit.Panel2Collapsed = true;
             _resultsSplit.Panel1Collapsed = false;
             _schemeFilter.ClearText();

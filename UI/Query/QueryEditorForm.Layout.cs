@@ -1074,6 +1074,64 @@ namespace DB2Sheet.UI.Query
             return header;
         }
 
+        /// <summary>创建结果预览区底部的紧凑状态栏，显示行数/筛选数/列数与截断后的总行数统计链接。</summary>
+        private Panel PreviewFooter()
+        {
+            _previewSummary = new Label
+            {
+                AutoSize = true,
+                ForeColor = SystemColors.GrayText,
+                Font = _sqlLimitHintFont,
+                UseMnemonic = false
+            };
+            _previewRowCountLink = new LinkLabel
+            {
+                AutoSize = true,
+                Visible = false,
+                Font = _sqlLimitHintFont,
+                LinkColor = AppPresentation.LinkColor,
+                ActiveLinkColor = AppPresentation.LinkColor,
+                VisitedLinkColor = AppPresentation.LinkColor,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                UseMnemonic = false,
+                TabStop = false
+            };
+            _previewRowCountLink.LinkClicked += (sender, args) => RowCountLinkClick(sender, EventArgs.Empty);
+
+            _previewFooter = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                BackColor = AppPresentation.WorkspaceBackColor
+            };
+            _previewFooter.Controls.Add(new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 1,
+                BackColor = AppPresentation.SoftBorderColor
+            });
+            _previewFooter.Controls.Add(_previewSummary);
+            _previewFooter.Controls.Add(_previewRowCountLink);
+            _previewFooter.HandleCreated += (sender, args) => LayoutPreviewFooter();
+            _previewFooter.FontChanged += (sender, args) => LayoutPreviewFooter();
+            return _previewFooter;
+        }
+
+        private void LayoutPreviewFooter()
+        {
+            if (_previewFooter == null || _previewFooter.IsDisposed) return;
+            int contentHeight = Math.Max(_previewSummary.PreferredHeight, _previewRowCountLink.PreferredHeight);
+            int height = Math.Max(ScaleLogical(_previewFooter, 24), contentHeight + ScaleLogical(_previewFooter, 6) + 1);
+            if (_previewFooter.Height != height) _previewFooter.Height = height;
+
+            int pad = ScaleLogical(_previewFooter, 8);
+            int gap = ScaleLogical(_previewFooter, 10);
+            int innerHeight = height - 1;
+            _previewSummary.Location = new Point(pad, 1 + Math.Max(0, (innerHeight - _previewSummary.Height) / 2));
+            _previewRowCountLink.Location = new Point(
+                _previewSummary.Right + gap,
+                1 + Math.Max(0, (innerHeight - _previewRowCountLink.Height) / 2));
+        }
+
         /// <summary>创建页签右键菜单。保存和重命名作用于右键时激活的那一页。</summary>
         /// <param name="saveItem">保存项，没有点中页签时禁用。</param>
         /// <param name="renameItem">重命名项，没有点中页签时禁用。</param>

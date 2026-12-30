@@ -348,7 +348,7 @@ namespace DB2Sheet.UI.Query
                         result.RowCount,
                         previewLimit)
                     : string.Format("执行完成，共 {0:N0} 行。", result.RowCount);
-                RefreshTotalRowCountStatus();
+                RefreshPreviewStatus();
                 if (result.IsTruncated && _settings.Get(CoreSettings.AutoCountTruncatedPreview))
                 {
                     StartTotalRowCount(tab);
@@ -383,48 +383,79 @@ namespace DB2Sheet.UI.Query
             UpdateCommandAvailability();
         }
 
-        /// <summary>按当前页签的截断与后台统计状态刷新状态栏右侧总行数链接。</summary>
-        private void RefreshTotalRowCountStatus()
+        /// <summary>按当前页签的预览元数据、筛选结果及后台统计状态刷新结果预览底栏。</summary>
+        private void RefreshPreviewStatus()
         {
+            if (_previewFooter == null || _previewFooter.IsDisposed) return;
             QueryTab tab = ActiveTab;
-            bool eligible = tab != null && !tab.IsStructure && tab.HasPreview
-                && tab.Preview != null && tab.Preview.IsTruncated
-                && !string.IsNullOrWhiteSpace(tab.PreviewSql);
-            if (!eligible)
+            if (tab == null || !tab.HasPreview || tab.Preview == null)
             {
-                _rowCountLink.Visible = false;
+                _previewSummary.Text = string.Empty;
+                _previewRowCountLink.Visible = false;
                 return;
             }
 
-            _rowCountLink.Visible = true;
-            if (tab.IsCountingTotalRows)
+            bool filtered = _previewKeyword.Length > 0;
+            if (tab.IsStructure)
             {
-                _rowCountLink.IsLink = true;
-                _rowCountLink.Text = "正在统计总行数…（取消）";
-                _rowCountLink.ToolTipText = "正在后台统计完整查询总行数，不影响当前预览；点击取消。";
+                _previewSummary.Text = filtered
+                    ? string.Format("筛选 {0:N0} / {1:N0} 个字段", _previewVisibleRowCount, tab.Preview.RowCount)
+                    : string.Format("共 {0:N0} 个字段", tab.Preview.RowCount);
+                _previewRowCountLink.Visible = false;
+                LayoutPreviewFooter();
+                return;
             }
-            else if (tab.PreviewTotalRows.HasValue)
+
+            string rowsPart = filtered
+                ? string.Format("筛选 {0:N0} / {1:N0} 行", _previewVisibleRowCount, tab.Preview.RowCount)
+                : (tab.Preview.IsTruncated
+                    ? string.Format("已显示前 {0:N0} 行", tab.Preview.RowCount)
+                    : string.Format("共 {0:N0} 行", tab.Preview.RowCount));
+            _previewSummary.Text = string.Format(
+                "{0}{1} · {2:N0} 列",
+                rowsPart,
+                tab.Preview.IsTruncated ? "（已截断）" : string.Empty,
+                tab.Preview.Columns.Count);
+
+            bool showLink = tab.Preview.IsTruncated && !string.IsNullOrWhiteSpace(tab.PreviewSql);
+            _previewRowCountLink.Visible = showLink;
+            if (showLink)
             {
-                _rowCountLink.IsLink = false;
-                _rowCountLink.ForeColor = SystemColors.ControlText;
-                _rowCountLink.Text = string.Format("总行数：{0:N0}", tab.PreviewTotalRows.Value);
-                _rowCountLink.ToolTipText = string.Format(
-                    "完整查询共 {0:N0} 行（当前预览显示前 {1:N0} 行）。",
-                    tab.PreviewTotalRows.Value,
-                    tab.Preview.RowCount);
+                string text;
+                string tip;
+                bool clickable = true;
+                if (tab.IsCountingTotalRows)
+                {
+                    text = "正在统计总行数…（取消）";
+                    tip = "正在后台统计完整查询总行数，不影响当前预览；点击取消。";
+                }
+                else if (tab.PreviewTotalRows.HasValue)
+                {
+                    text = string.Format("总行数：{0:N0}", tab.PreviewTotalRows.Value);
+                    tip = string.Format(
+                        "完整查询共 {0:N0} 行（当前预览显示前 {1:N0} 行）。",
+                        tab.PreviewTotalRows.Value,
+                        tab.Preview.RowCount);
+                    clickable = false;
+                }
+                else if (!string.IsNullOrEmpty(tab.PreviewTotalRowsError))
+                {
+                    text = "总行数统计失败（重试）";
+                    tip = "统计总行数失败：" + tab.PreviewTotalRowsError + "\r\n点击可重试。";
+                }
+                else
+                {
+                    text = "统计总行数";
+                    tip = "点击在后台统计完整查询的总行数，不阻塞当前预览。";
+                }
+
+                _previewRowCountLink.Text = text;
+                _previewRowCountLink.LinkArea = clickable ? new LinkArea(0, text.Length) : new LinkArea(0, 0);
+                _previewRowCountLink.ForeColor = clickable ? AppPresentation.LinkColor : SystemColors.ControlText;
+                _profileTip.SetToolTip(_previewRowCountLink, tip);
             }
-            else if (!string.IsNullOrEmpty(tab.PreviewTotalRowsError))
-            {
-                _rowCountLink.IsLink = true;
-                _rowCountLink.Text = "总行数统计失败（重试）";
-                _rowCountLink.ToolTipText = "统计总行数失败：" + tab.PreviewTotalRowsError + "\r\n点击可重试。";
-            }
-            else
-            {
-                _rowCountLink.IsLink = true;
-                _rowCountLink.Text = "统计总行数";
-                _rowCountLink.ToolTipText = "点击在后台统计完整查询的总行数，不阻塞当前预览。";
-            }
+
+            LayoutPreviewFooter();
         }
 
         private void RowCountLinkClick(object sender, EventArgs e)
@@ -434,7 +465,7 @@ namespace DB2Sheet.UI.Query
             if (tab.IsCountingTotalRows)
             {
                 tab.CancelTotalRowCount();
-                RefreshTotalRowCountStatus();
+                RefreshPreviewStatus();
             }
             else if (!tab.PreviewTotalRows.HasValue)
             {
@@ -454,7 +485,7 @@ namespace DB2Sheet.UI.Query
             if (!generated.Success)
             {
                 tab.PreviewTotalRowsError = generated.ErrorMessage;
-                RefreshTotalRowCountStatus();
+                RefreshPreviewStatus();
                 return;
             }
 
@@ -463,7 +494,7 @@ namespace DB2Sheet.UI.Query
             tab.IsCountingTotalRows = true;
             CancellationTokenSource cts = new CancellationTokenSource();
             tab.TotalRowCountCts = cts;
-            RefreshTotalRowCountStatus();
+            RefreshPreviewStatus();
 
             _ = RunTotalRowCountAsync(tab, tab.PreviewConnection, generated.Sql, cts);
         }
@@ -504,7 +535,7 @@ namespace DB2Sheet.UI.Query
                     cts.Dispose();
                     if (total.HasValue) tab.PreviewTotalRows = total.Value;
                     else if (failure != null) tab.PreviewTotalRowsError = failure.Message;
-                    if (ActiveTab == tab) RefreshTotalRowCountStatus();
+                    if (ActiveTab == tab) RefreshPreviewStatus();
                 }));
             }
             catch (InvalidOperationException)
