@@ -436,24 +436,7 @@ namespace DB2Sheet.Excel
         /// <summary>查找工作表并移交其引用给调用方；其他枚举引用在此释放。</summary>
         private static Xl.Worksheet FindSheet(Xl.Workbook workbook, string name)
         {
-            Xl.Sheets sheets = workbook.Sheets;
-            try
-            {
-                for (int index = 1; index <= sheets.Count; index++)
-                {
-                    object item = sheets[index];
-                    Xl.Worksheet sheet = item as Xl.Worksheet;
-                    if (sheet != null && string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase)) return sheet;
-                    try
-                    {
-                        if (item is Xl.Chart chart && string.Equals(chart.Name, name, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException(name + " 已被图表工作表占用。");
-                    }
-                    finally { Release(item); }
-                }
-                return null;
-            }
-            finally { Release(sheets); }
+            return ExcelComHelper.FindWorksheet(workbook, name, throwIfChart: true);
         }
 
         /// <summary>按真实单元格内容寻找最后一行，不受筛选和仅有格式的空白行影响。</summary>
@@ -493,7 +476,7 @@ namespace DB2Sheet.Excel
         /// <summary>释放本组件取得的一个 COM 引用，避免分离调用方仍持有的工作簿 RCW。</summary>
         private static void Release(object value)
         {
-            if (value != null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
+            ExcelComHelper.ReleaseCom(value);
         }
 
         /// <summary>保存本次新建记录的位置和完成状态；仅在 UI 线程访问。</summary>

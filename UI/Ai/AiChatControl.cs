@@ -913,9 +913,6 @@ namespace DB2Sheet.UI.Ai
                 };
 
                 AiSentCall call = AiAssistant.CreateCallSnapshot(model.Profile, model.ModelId, thinkingLevel);
-                _pendingSent = sent;
-                _pendingCall = call;
-
                 string finalUser = AiAssistant.ComposeUserMessage(
                     dialect,
                     true,
@@ -945,37 +942,97 @@ namespace DB2Sheet.UI.Ai
                     IncludesPreview = true,
                     Redaction = CombineNotes(questionNote, CombineNotes(sqlNote, dataNote))
                 };
-                _pendingUser = safeQuestion;
-                ShowTranscript();
-
-                AiReply reply = await _assistant.AskAsync(
-                    model.Profile,
+                await ExecuteConversationTurnAsync(
+                    conversationId,
+                    model,
                     apiKey,
-                    model.ModelId,
                     entry,
                     null,
                     systemText,
                     finalUser,
                     thinkingLevel,
-                    call);
+                    safeQuestion,
+                    sent,
+                    call,
+                    null,
+                    reply =>
+                    {
+                        string extractedSql;
+                        bool extracted = AiDrillDownService.TryExtractSqlBlock(reply.Text, out extractedSql);
+                        onSqlGenerated?.Invoke(extracted ? extractedSql : null);
+                    },
+                    null,
+                    null);
+            }
+            catch (Exception exception)
+            {
+                _sending = false;
+                RunOnUiThread(() =>
+                {
+                    if (IsDisposed) return;
+                    ClearPendingTurn();
+                    MarkConversationError(conversationId);
+                    SetComposerBusy(false);
+                    RefreshConversationTabIcons();
+                    ShowTranscript();
+                    MessageDialog.Error(FindForm(), exception);
+                });
+            }
+        }
 
+        /// <summary>执行一次对话请求的共享生命周期（状态切换、调用模型、落盘、告警与异常恢复）。</summary>
+        private async Task ExecuteConversationTurnAsync(
+            string conversationId,
+            ModelPick model,
+            string apiKey,
+            AiAuditEntry entry,
+            IList<AiChatTurn> history,
+            string systemText,
+            string finalUserText,
+            string thinkingLevel,
+            string userTurnText,
+            List<AiSentSection> sent,
+            AiSentCall call,
+            List<AiImageAttachment> images,
+            Action<AiReply> onSucceeded,
+            Action onFailed,
+            Action onFinally)
+        {
+            _pendingConversationId = conversationId;
+            _pendingUser = userTurnText;
+            _pendingImages = images != null && images.Count > 0 ? images : null;
+            _pendingSent = sent;
+            _pendingCall = call;
+            ShowTranscript();
+
+            try
+            {
+                AiReply reply = await _assistant.AskAsync(
+                    model.Profile,
+                    apiKey,
+                    model.ModelId,
+                    entry,
+                    history,
+                    systemText,
+                    finalUserText,
+                    thinkingLevel,
+                    call,
+                    images);
                 RunOnUiThread(() =>
                 {
                     if (IsDisposed) return;
                     call.HttpStatus = reply.HttpStatus;
                     call.ElapsedMs = reply.ElapsedMs;
-                    _pendingUser = null;
-                    _pendingConversationId = null;
-                    _pendingSent = null;
-                    _pendingCall = null;
+                    ClearPendingTurn();
                     // 等待期间用户可能已归档并删除对话；有意删除后不再保存回复或重建记录。
                     if (_assistant.Conversations.Get(conversationId) == null) return;
                     _assistant.Conversations.Append(conversationId, new AiChatTurn
                     {
                         Role = "user",
-                        Text = safeQuestion,
+                        Text = userTurnText,
                         Sent = sent,
-                        Call = call
+                        Call = call,
+                        Images = images != null && images.Count > 0 ? images : null
                     });
                     _assistant.Conversations.Append(conversationId, new AiChatTurn
                     {
@@ -990,10 +1047,7 @@ namespace DB2Sheet.UI.Ai
                         MarkConversationUnread(conversationId);
                     RefreshConversationTabIcons();
                     ShowTranscript();
-
-                    string extractedSql;
-                    bool extracted = AiDrillDownService.TryExtractSqlBlock(reply.Text, out extractedSql);
-                    onSqlGenerated?.Invoke(extracted ? extractedSql : null);
+                    onSucceeded?.Invoke(reply);
                 });
             }
             catch (Exception exception)
@@ -1001,11 +1055,9 @@ namespace DB2Sheet.UI.Ai
                 RunOnUiThread(() =>
                 {
                     if (IsDisposed) return;
-                    _pendingUser = null;
-                    _pendingConversationId = null;
-                    _pendingSent = null;
-                    _pendingCall = null;
+                    ClearPendingTurn();
                     MarkConversationError(conversationId);
+                    onFailed?.Invoke();
                     RefreshConversationTabIcons();
                     ShowTranscript();
                     MessageDialog.Error(FindForm(), exception);
@@ -1018,9 +1070,19 @@ namespace DB2Sheet.UI.Ai
                 {
                     if (IsDisposed) return;
                     SetComposerBusy(false);
+                    onFinally?.Invoke();
                     RefreshConversationTabIcons();
                 });
             }
+        }
+
+        private void ClearPendingTurn()
+        {
+            _pendingUser = null;
+            _pendingImages = null;
+            _pendingConversationId = null;
+            _pendingSent = null;
+            _pendingCall = null;
         }
 
         /// <summary>有效输入通过模型校验后按需创建对话，保留这次编写的引用与附件，再沿用原请求链路。</summary>
@@ -1224,95 +1286,60 @@ namespace DB2Sheet.UI.Ai
                     IncludesPreview = includesPreview,
                     Redaction = CombineNotes(userNote, CombineNotes(sqlNote, CombineNotes(skillNote, contextNote)))
                 };
-                _pendingUser = safeUser;
-                ShowTranscript();
-                AiReply reply = await _assistant.AskAsync(
-                    model.Profile,
+                await ExecuteConversationTurnAsync(
+                    conversationId,
+                    model,
                     apiKey,
-                    model.ModelId,
                     entry,
                     history,
                     system,
                     finalUser,
                     _thinkingLevel,
+                    safeUser,
+                    sent,
                     call,
-                    sentImages);
-                RunOnUiThread(() =>
-                {
-                    if (IsDisposed) return;
-                    call.HttpStatus = reply.HttpStatus;
-                    call.ElapsedMs = reply.ElapsedMs;
-                    _pendingUser = null;
-                    _pendingImages = null;
-                    _pendingConversationId = null;
-                    _pendingSent = null;
-                    _pendingCall = null;
-                    // 等待期间用户可能已归档并删除对话；有意删除后不再保存回复或重建记录。
-                    if (_assistant.Conversations.Get(conversationId) == null) return;
-                    _assistant.Conversations.Append(conversationId, new AiChatTurn
+                    sentImages,
+                    reply => MaybeTitle(conversationId, model, apiKey),
+                    () => RestoreComposerAfterFailure(conversationId, raw, sentAttachments),
+                    () =>
                     {
-                        Role = "user",
-                        Text = safeUser,
-                        Sent = sent,
-                        Call = call,
-                        Images = sentImages.Count > 0 ? sentImages : null
+                        _omitSql = false;
+                        RefreshSqlReference();
                     });
-                    _assistant.Conversations.Append(conversationId, new AiChatTurn
-                    {
-                        Role = "assistant",
-                        Text = reply.Text,
-                        InputTokens = reply.InputTokens,
-                        OutputTokens = reply.OutputTokens
-                    });
-                    if (string.Equals(_currentId, conversationId, StringComparison.OrdinalIgnoreCase))
-                        ClearConversationAlerts(conversationId);
-                    else
-                        MarkConversationUnread(conversationId);
-                    RefreshConversationTabIcons();
-                    ShowTranscript();
-                    MaybeTitle(conversationId, model, apiKey);
-                });
             }
             catch (Exception exception)
-            {
-                RunOnUiThread(() =>
-                {
-                    if (IsDisposed) return;
-                    _pendingUser = null;
-                    _pendingImages = null;
-                    _pendingConversationId = null;
-                    _pendingSent = null;
-                    _pendingCall = null;
-                    MarkConversationError(conversationId);
-                    if (string.Equals(_currentId, conversationId, StringComparison.OrdinalIgnoreCase)
-                        && string.IsNullOrEmpty(_input.Text))
-                        _input.Text = raw;
-                    if (_attachments.Count == 0)
-                    {
-                        foreach (Attachment item in sentAttachments)
-                        {
-                            if (item.IsImage)
-                                AddImageAttachment(item.Image);
-                            else
-                                AddAttachment(item.Label, item.Body, item.Kind);
-                        }
-                    }
-                    RefreshConversationTabIcons();
-                    ShowTranscript();
-                    MessageDialog.Error(FindForm(), exception);
-                });
-            }
-            finally
             {
                 _sending = false;
                 RunOnUiThread(() =>
                 {
                     if (IsDisposed) return;
+                    ClearPendingTurn();
+                    MarkConversationError(conversationId);
+                    RestoreComposerAfterFailure(conversationId, raw, sentAttachments);
                     SetComposerBusy(false);
                     _omitSql = false;
                     RefreshSqlReference();
                     RefreshConversationTabIcons();
+                    ShowTranscript();
+                    MessageDialog.Error(FindForm(), exception);
                 });
+            }
+        }
+
+        private void RestoreComposerAfterFailure(string conversationId, string raw, List<Attachment> sentAttachments)
+        {
+            if (string.Equals(_currentId, conversationId, StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrEmpty(_input.Text))
+                _input.Text = raw;
+            if (_attachments.Count == 0)
+            {
+                foreach (Attachment item in sentAttachments)
+                {
+                    if (item.IsImage)
+                        AddImageAttachment(item.Image);
+                    else
+                        AddAttachment(item.Label, item.Body, item.Kind);
+                }
             }
         }
 

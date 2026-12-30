@@ -714,11 +714,7 @@ namespace DB2Sheet.Excel
 
         private static object[,] ToGrid(object raw, int rows, int columns)
         {
-            object[,] grid = raw as object[,];
-            if (grid != null) return grid;
-            object[,] single = new object[rows, columns];
-            if (rows == 1 && columns == 1) single[0, 0] = raw;
-            return single;
+            return ExcelComHelper.ToGrid(raw, rows, columns);
         }
 
         private static object CellOf(object[,] grid, int rowOffset, int columnOffset)
@@ -733,8 +729,7 @@ namespace DB2Sheet.Excel
 
         private static void Release<T>(ref T value) where T : class
         {
-            if (value != null && Marshal.IsComObject(value)) Marshal.FinalReleaseComObject(value);
-            value = null;
+            ExcelComHelper.ReleaseCom(ref value);
         }
 
         /// <summary>一列任务在 SQL 页中的列号和目标表名。</summary>

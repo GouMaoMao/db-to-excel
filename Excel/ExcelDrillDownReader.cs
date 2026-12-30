@@ -625,49 +625,13 @@ namespace DB2Sheet.Excel
         /// <summary>按名称查找工作表并移交一份引用给调用方；其余未命中项与集合在此归还。</summary>
         private static ExcelInterop.Worksheet FindWorksheet(ExcelInterop.Workbook workbook, string name)
         {
-            ExcelInterop.Sheets sheets = workbook.Worksheets;
-            try
-            {
-                int count = sheets.Count;
-                for (int index = 1; index <= count; index++)
-                {
-                    object item = sheets[index];
-                    bool matched = false;
-                    try
-                    {
-                        ExcelInterop.Worksheet sheet = item as ExcelInterop.Worksheet;
-                        if (sheet != null && string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase))
-                        {
-                            matched = true;
-                            return sheet;
-                        }
-                    }
-                    finally
-                    {
-                        if (!matched) ReleaseCom(item);
-                    }
-                }
-                return null;
-            }
-            finally
-            {
-                ReleaseCom(sheets);
-            }
+            return ExcelComHelper.FindWorksheet(workbook, name);
         }
 
         /// <summary>仅归还本组件本次取得的一份 COM 引用，不强制分离调用方或宿主共享的 RCW。</summary>
         private static void ReleaseCom(object comObject)
         {
-            if (comObject == null) return;
-            try
-            {
-                if (Marshal.IsComObject(comObject))
-                    Marshal.ReleaseComObject(comObject);
-            }
-            catch (Exception)
-            {
-                // 清理 COM 引用时忽略竞态异常，避免覆盖主流程结果。
-            }
+            ExcelComHelper.ReleaseCom(comObject);
         }
     }
 }

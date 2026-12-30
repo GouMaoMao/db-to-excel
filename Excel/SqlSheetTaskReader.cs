@@ -386,17 +386,7 @@ namespace DB2Sheet.Excel
 
         private static ExcelInterop.Worksheet FindWorksheet(ExcelInterop.Workbook workbook, string name)
         {
-            foreach (object item in workbook.Worksheets)
-            {
-                ExcelInterop.Worksheet worksheet = item as ExcelInterop.Worksheet;
-                if (worksheet == null) continue;
-                if (string.Equals(worksheet.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return worksheet;
-                }
-                Marshal.FinalReleaseComObject(worksheet);
-            }
-            return null;
+            return ExcelComHelper.FindWorksheet(workbook, name);
         }
 
         private static object ReadCellValue(ExcelInterop.Worksheet worksheet, int row, int column)

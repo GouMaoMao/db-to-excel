@@ -108,7 +108,6 @@ namespace DB2Sheet.UI.Shared.Presentation
         public const string JdbcGuideTipAccessibleName = "Java 环境配置指引";
         public const string LocalDataCopyText = "复制路径";
         public const string LocalDataOpenText = "打开位置";
-        public const string LocalDataListTitle = "路径清单";
         /// <summary>设置卡片内外留白及同级区块间距，由页面自身执行字体缩放。</summary>
         public const int SettingsCardPadding = 16;
         public const int SettingsCardGap = 14;

@@ -278,16 +278,7 @@ namespace DB2Sheet.Excel
         /// <summary>仅归还本组件本次取得的一份 COM 引用，不强制分离宿主或按钮缓存共享的 RCW。</summary>
         private static void ReleaseCom(object comObject)
         {
-            if (comObject == null) return;
-            try
-            {
-                if (Marshal.IsComObject(comObject))
-                    Marshal.ReleaseComObject(comObject);
-            }
-            catch (Exception)
-            {
-                // 清理 COM 引用时忽略竞态异常。
-            }
+            ExcelComHelper.ReleaseCom(comObject);
         }
     }
 }
