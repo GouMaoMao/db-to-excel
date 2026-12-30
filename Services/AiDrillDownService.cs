@@ -57,7 +57,7 @@ namespace DB2Sheet.Services
         /// <returns>清理换行并限长后的对话标题。</returns>
         public static string BuildConversationTitle(string sourceName)
         {
-            string baseName = StripSqlExtension(NormalizeSingleLine(sourceName));
+            string baseName = SqlRowCountGenerator.StripSqlExtension(SqlRowCountGenerator.NormalizeSingleLine(sourceName));
             if (baseName.Length == 0) baseName = "未命名";
             if (baseName.Length > MaxConversationNameChars)
                 baseName = AiNameSuggestionService.Truncate(baseName, MaxConversationNameChars) + "…";
@@ -70,7 +70,7 @@ namespace DB2Sheet.Services
         /// <returns>不与已有页签重名的查询页签名称。</returns>
         public static string BuildTabName(string sourceName, IEnumerable<string> existingTabNames)
         {
-            string baseName = StripSqlExtension(NormalizeSingleLine(sourceName));
+            string baseName = SqlRowCountGenerator.StripSqlExtension(SqlRowCountGenerator.NormalizeSingleLine(sourceName));
             if (baseName.Length == 0) baseName = "查询";
             string candidate = "钻取明细_" + baseName;
 
@@ -270,20 +270,6 @@ namespace DB2Sheet.Services
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
             return value.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
-        }
-
-        private static string NormalizeSingleLine(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-            return value.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ').Trim();
-        }
-
-        private static string StripSqlExtension(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return string.Empty;
-            if (name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
-                return name.Substring(0, name.Length - 4).Trim();
-            return name;
         }
 
         private static List<string> DistinctSelectedColumnNames(IReadOnlyList<DrillDownSelectedCell> cells)

@@ -8,9 +8,6 @@ namespace DB2Sheet.Services
     internal sealed class SqlFoldResult
     {
         /// <summary>构造折叠结果。</summary>
-        /// <param name="text">处理后的文本。</param>
-        /// <param name="changed">输出文本是否与输入不同。</param>
-        /// <param name="skippedLineCommentCount">因包含 <c>--</c> 单行注释而保留原样的行数。</param>
         public SqlFoldResult(string text, bool changed, int skippedLineCommentCount)
         {
             Text = text ?? string.Empty;
@@ -25,10 +22,7 @@ namespace DB2Sheet.Services
         public bool Changed { get; }
 
         /// <summary>是否存在因包含 <c>--</c> 单行注释而跳过折叠的行。</summary>
-        public bool SkippedLineComments
-        {
-            get { return SkippedLineCommentCount > 0; }
-        }
+        public bool SkippedLineComments => SkippedLineCommentCount > 0;
 
         /// <summary>因包含 <c>--</c> 单行注释而跳过折叠的行数。</summary>
         public int SkippedLineCommentCount { get; }
@@ -36,16 +30,12 @@ namespace DB2Sheet.Services
 
     /// <summary>提供 SQL 编辑器选区的纯托管「按逗号展开为多行」与「折叠为1行」变换。</summary>
     /// <remarks>
-    /// 仅在内存中按词法状态扫描文本，不连接数据库、不改变大小写或关键字，也不修改字符串与注释内容。
-    /// 选区末尾的单个换行符会原样保留，避免影响未选中的下一行。
+    /// 共用单套词法受保护片段扫描逻辑（注释、单/双引号、反引号、方括号标识符），
+    /// 不连接数据库、不改变大小写或关键字，选区末尾的单个换行符会原样保留。
     /// </remarks>
     internal static class SqlSelectionTransform
     {
         /// <summary>按选区内的顶层英文逗号展开为多行，保持原大小写与表达式不变。</summary>
-        /// <param name="selection">用户选中的文本片段。</param>
-        /// <param name="lineLeadingIndent">选区首行的前导缩进，用于后续新行对齐。</param>
-        /// <param name="lineBreak">换行符，默认使用编辑器内部换行 <c>\n</c>。</param>
-        /// <returns>展开后的文本；空白文本或不含顶层逗号时原样返回。</returns>
         public static string ExpandByComma(string selection, string lineLeadingIndent, string lineBreak = "\n")
         {
             if (string.IsNullOrWhiteSpace(selection))
@@ -62,63 +52,14 @@ namespace DB2Sheet.Services
 
             for (int i = 0; i < length; i++)
             {
+                if (TryScanProtected(body, i, out int protectedEnd))
+                {
+                    output.Append(body, i, protectedEnd - i);
+                    i = protectedEnd - 1;
+                    continue;
+                }
+
                 char current = body[i];
-                char next = i + 1 < length ? body[i + 1] : '\0';
-
-                // 跳过单行注释 -- ...
-                if (current == '-' && next == '-')
-                {
-                    int end = ScanLineComment(body, i);
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
-                // 跳过块注释 /* ... */（支持嵌套）
-                if (current == '/' && next == '*')
-                {
-                    int end = ScanBlockComment(body, i);
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
-                // 跳过单引号字符串（含 '' 转义）
-                if (current == '\'')
-                {
-                    int end = ScanDelimited(body, i, '\'');
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
-                // 跳过双引号标识符（含 "" 转义）
-                if (current == '"')
-                {
-                    int end = ScanDelimited(body, i, '"');
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
-                // 跳过反引号标识符（含 `` 转义）
-                if (current == '`')
-                {
-                    int end = ScanDelimited(body, i, '`');
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
-                // 跳过方括号标识符（含 ]] 转义）
-                if (current == '[')
-                {
-                    int end = ScanBracketIdentifier(body, i);
-                    output.Append(body, i, end - i);
-                    i = end - 1;
-                    continue;
-                }
-
                 if (current == '(')
                 {
                     parenDepth++;
@@ -128,8 +69,7 @@ namespace DB2Sheet.Services
 
                 if (current == ')')
                 {
-                    if (parenDepth > 0)
-                        parenDepth--;
+                    if (parenDepth > 0) parenDepth--;
                     output.Append(current);
                     continue;
                 }
@@ -141,8 +81,6 @@ namespace DB2Sheet.Services
 
                     int wsStart = i + 1;
                     int wsEnd = SkipHorizontalWhitespace(body, wsStart);
-
-                    // 逗号后同行紧跟 -- 注释：注释留在行尾
                     if (wsEnd + 1 < length && body[wsEnd] == '-' && body[wsEnd + 1] == '-')
                     {
                         output.Append(body, wsStart, wsEnd - wsStart);
@@ -194,18 +132,13 @@ namespace DB2Sheet.Services
                 output.Append(current);
             }
 
-            if (!hasTopLevelComma)
-                return selection;
-
+            if (!hasTopLevelComma) return selection;
             output.Append(trailingBreak);
             string result = output.ToString();
             return string.Equals(result, selection, StringComparison.Ordinal) ? selection : result;
         }
 
         /// <summary>将选区内的非注释行折叠为单行；包含 <c>--</c> 单行注释的整行独立保留原样。</summary>
-        /// <param name="selection">用户选中的文本片段。</param>
-        /// <param name="lineBreak">换行符，默认使用编辑器内部换行 <c>\n</c>。</param>
-        /// <returns>包含折叠文本、变更标记与跳过注释行统计的结果。</returns>
         public static SqlFoldResult FoldToSingleLine(string selection, string lineBreak = "\n")
         {
             if (string.IsNullOrWhiteSpace(selection))
@@ -214,56 +147,54 @@ namespace DB2Sheet.Services
             string eol = string.IsNullOrEmpty(lineBreak) ? "\n" : lineBreak;
             SplitTrailingBreak(selection, out string body, out string trailingBreak);
 
-            List<PhysicalLine> lines = SplitPhysicalLinesWithLexState(body);
+            // 单遍扫描找出包含真实 -- 行注释的物理行区间，同时保持跨行字面量/块注释不被拆开
             List<string> segments = new List<string>();
             int skippedComments = 0;
-
-            int index = 0;
-            while (index < lines.Count)
+            int length = body.Length;
+            int groupStart = 0;
+            int lineStart = 0;
+            int i = 0;
+            while (i <= length)
             {
-                // 识别跨越行边界的未闭合字面量/块注释，避免把多行字符串或块注释拆成两段
-                int unitEnd = index;
-                bool unitHasLineComment = lines[index].HasLineComment;
-                while (unitEnd + 1 < lines.Count && !lines[unitEnd].EndState.IsNormal)
+                if (i == length || body[i] == '\r' || body[i] == '\n')
                 {
-                    unitEnd++;
-                    if (lines[unitEnd].HasLineComment)
-                        unitHasLineComment = true;
-                }
-
-                if (unitHasLineComment)
-                {
-                    skippedComments++;
-                    segments.Add(JoinRawLines(lines, index, unitEnd));
-                    index = unitEnd + 1;
+                    int nextStart = i < length && body[i] == '\r' && i + 1 < length && body[i + 1] == '\n' ? i + 2 : i + 1;
+                    if (i == length) break;
+                    i = nextStart;
+                    lineStart = i;
                     continue;
                 }
 
-                // 收集相邻不含真实 -- 注释的物理行/完整多行字面量单元，统一折叠为 1 行
-                int groupStart = index;
-                int groupEnd = unitEnd;
-                index = unitEnd + 1;
-
-                while (index < lines.Count)
+                if (body[i] == '-' && i + 1 < length && body[i + 1] == '-')
                 {
-                    int nextUnitEnd = index;
-                    bool nextHasLineComment = lines[index].HasLineComment;
-                    while (nextUnitEnd + 1 < lines.Count && !lines[nextUnitEnd].EndState.IsNormal)
+                    // 先折叠此前不含 -- 注释的连续区间
+                    if (lineStart > groupStart)
                     {
-                        nextUnitEnd++;
-                        if (lines[nextUnitEnd].HasLineComment)
-                            nextHasLineComment = true;
+                        int prevEnd = TrimTrailingLineBreak(body, groupStart, lineStart);
+                        segments.Add(FoldGroup(body.Substring(groupStart, prevEnd - groupStart)));
                     }
 
-                    if (nextHasLineComment)
-                        break;
-
-                    groupEnd = nextUnitEnd;
-                    index = nextUnitEnd + 1;
+                    int commentEnd = ScanLineComment(body, i);
+                    skippedComments++;
+                    segments.Add(body.Substring(lineStart, commentEnd - lineStart));
+                    int nextAfterBreak = SkipSingleLineBreak(body, commentEnd);
+                    groupStart = nextAfterBreak;
+                    lineStart = nextAfterBreak;
+                    i = nextAfterBreak;
+                    continue;
                 }
 
-                segments.Add(FoldGroup(JoinRawLines(lines, groupStart, groupEnd)));
+                if (TryScanProtected(body, i, out int protectedEnd))
+                {
+                    i = protectedEnd;
+                    continue;
+                }
+
+                i++;
             }
+
+            if (groupStart < length || (segments.Count == 0 && length == 0))
+                segments.Add(FoldGroup(body.Substring(groupStart, length - groupStart)));
 
             string result = string.Join(eol, segments) + trailingBreak;
             bool changed = !string.Equals(result, selection, StringComparison.Ordinal);
@@ -272,14 +203,11 @@ namespace DB2Sheet.Services
 
         private static string FoldGroup(string rawGroup)
         {
-            if (string.IsNullOrEmpty(rawGroup))
-                return string.Empty;
+            if (string.IsNullOrEmpty(rawGroup)) return string.Empty;
 
             int indentEnd = SkipHorizontalWhitespace(rawGroup, 0);
-            string leadingIndent = indentEnd > 0 ? rawGroup.Substring(0, indentEnd) : string.Empty;
-
             StringBuilder output = new StringBuilder(rawGroup.Length);
-            output.Append(leadingIndent);
+            output.Append(rawGroup, 0, indentEnd);
 
             int length = rawGroup.Length;
             bool pendingSpace = false;
@@ -297,34 +225,17 @@ namespace DB2Sheet.Services
                     continue;
                 }
 
-                char next = i + 1 < length ? rawGroup[i + 1] : '\0';
-
-                // 块注释 /* ... */ 内容原样保留
-                if (current == '/' && next == '*')
+                bool isBracketIndex = current == '[' && !pendingSpace && hasContent && lastWasValueEnding;
+                if (!isBracketIndex && TryScanProtected(rawGroup, i, out int end))
                 {
-                    int end = ScanBlockComment(rawGroup, i);
-                    AppendLiteralToken(output, rawGroup, i, end, ref pendingSpace, ref hasContent, ref lastWasLiteral, ref lastSignificant);
-                    lastWasValueEnding = false;
-                    i = end - 1;
-                    continue;
-                }
-
-                // 字符串与引号标识符内容原样保留
-                if (current == '\'' || current == '"' || current == '`')
-                {
-                    int end = ScanDelimited(rawGroup, i, current);
-                    AppendLiteralToken(output, rawGroup, i, end, ref pendingSpace, ref hasContent, ref lastWasLiteral, ref lastSignificant);
-                    lastWasValueEnding = current != '\'';
-                    i = end - 1;
-                    continue;
-                }
-
-                // 区分数组下标（紧贴值表达式后的 [）与 T-SQL 方括号标识符（保留内部空白）
-                if (current == '[' && !(!pendingSpace && hasContent && lastWasValueEnding))
-                {
-                    int end = ScanBracketIdentifier(rawGroup, i);
-                    AppendLiteralToken(output, rawGroup, i, end, ref pendingSpace, ref hasContent, ref lastWasLiteral, ref lastSignificant);
-                    lastWasValueEnding = true;
+                    if (pendingSpace && hasContent && !SuppressSpaceAfter(lastSignificant, lastWasLiteral))
+                        output.Append(' ');
+                    output.Append(rawGroup, i, end - i);
+                    pendingSpace = false;
+                    hasContent = true;
+                    lastWasLiteral = true;
+                    lastSignificant = '\0';
+                    lastWasValueEnding = current == '"' || current == '`' || current == '[';
                     i = end - 1;
                     continue;
                 }
@@ -343,26 +254,6 @@ namespace DB2Sheet.Services
             return hasContent ? output.ToString() : string.Empty;
         }
 
-        private static void AppendLiteralToken(
-            StringBuilder output,
-            string text,
-            int start,
-            int end,
-            ref bool pendingSpace,
-            ref bool hasContent,
-            ref bool lastWasLiteral,
-            ref char lastSignificant)
-        {
-            if (pendingSpace && hasContent && !SuppressSpaceAfter(lastSignificant, lastWasLiteral))
-                output.Append(' ');
-
-            output.Append(text, start, end - start);
-            pendingSpace = false;
-            hasContent = true;
-            lastWasLiteral = true;
-            lastSignificant = '\0';
-        }
-
         private static bool SuppressSpaceBefore(char c)
         {
             return c == ',' || c == ')' || c == ']' || c == ';';
@@ -370,186 +261,37 @@ namespace DB2Sheet.Services
 
         private static bool SuppressSpaceAfter(char lastSignificant, bool lastWasLiteral)
         {
-            if (lastWasLiteral)
-                return false;
-            return lastSignificant == '(' || lastSignificant == '[';
+            return !lastWasLiteral && (lastSignificant == '(' || lastSignificant == '[');
         }
 
-        private static List<PhysicalLine> SplitPhysicalLinesWithLexState(string body)
+        /// <summary>尝试扫描行注释、嵌套块注释、引号字面量或方括号标识符。</summary>
+        private static bool TryScanProtected(string text, int start, out int end)
         {
-            List<PhysicalLine> lines = new List<PhysicalLine>();
-            LexState state = new LexState();
-            int length = body.Length;
-            int lineStart = 0;
-
-            while (lineStart <= length)
+            char current = text[start];
+            char next = start + 1 < text.Length ? text[start + 1] : '\0';
+            if (current == '-' && next == '-')
             {
-                int lineEnd = lineStart;
-                while (lineEnd < length && body[lineEnd] != '\r' && body[lineEnd] != '\n')
-                    lineEnd++;
-
-                string lineEnding = string.Empty;
-                int nextStart = lineEnd;
-                if (lineEnd < length)
-                {
-                    if (body[lineEnd] == '\r' && lineEnd + 1 < length && body[lineEnd + 1] == '\n')
-                    {
-                        lineEnding = "\r\n";
-                        nextStart = lineEnd + 2;
-                    }
-                    else
-                    {
-                        lineEnding = body[lineEnd].ToString();
-                        nextStart = lineEnd + 1;
-                    }
-                }
-
-                string rawText = body.Substring(lineStart, lineEnd - lineStart);
-                bool hasLineComment = AdvanceLexState(rawText, ref state);
-                lines.Add(new PhysicalLine(rawText, lineEnding, hasLineComment, state));
-
-                if (lineEnd >= length)
-                    break;
-                lineStart = nextStart;
+                end = ScanLineComment(text, start);
+                return true;
+            }
+            if (current == '/' && next == '*')
+            {
+                end = ScanBlockComment(text, start);
+                return true;
+            }
+            if (current == '\'' || current == '"' || current == '`')
+            {
+                end = ScanDelimited(text, start, current, current);
+                return true;
+            }
+            if (current == '[')
+            {
+                end = ScanDelimited(text, start, '[', ']');
+                return true;
             }
 
-            return lines;
-        }
-
-        private static bool AdvanceLexState(string lineText, ref LexState state)
-        {
-            int length = lineText.Length;
-            for (int i = 0; i < length; i++)
-            {
-                char current = lineText[i];
-                char next = i + 1 < length ? lineText[i + 1] : '\0';
-
-                if (state.InSingleQuote)
-                {
-                    if (current == '\'')
-                    {
-                        if (next == '\'') i++;
-                        else state.InSingleQuote = false;
-                    }
-                    continue;
-                }
-
-                if (state.InDoubleQuote)
-                {
-                    if (current == '"')
-                    {
-                        if (next == '"') i++;
-                        else state.InDoubleQuote = false;
-                    }
-                    continue;
-                }
-
-                if (state.InBacktick)
-                {
-                    if (current == '`')
-                    {
-                        if (next == '`') i++;
-                        else state.InBacktick = false;
-                    }
-                    continue;
-                }
-
-                if (state.InBracket)
-                {
-                    if (current == ']')
-                    {
-                        if (next == ']') i++;
-                        else state.InBracket = false;
-                    }
-                    continue;
-                }
-
-                if (state.BlockCommentDepth > 0)
-                {
-                    if (current == '/' && next == '*')
-                    {
-                        state.BlockCommentDepth++;
-                        i++;
-                    }
-                    else if (current == '*' && next == '/')
-                    {
-                        state.BlockCommentDepth--;
-                        i++;
-                    }
-                    continue;
-                }
-
-                if (current == '-' && next == '-')
-                    return true;
-
-                if (current == '/' && next == '*')
-                {
-                    state.BlockCommentDepth = 1;
-                    i++;
-                    continue;
-                }
-
-                if (current == '\'')
-                    state.InSingleQuote = true;
-                else if (current == '"')
-                    state.InDoubleQuote = true;
-                else if (current == '`')
-                    state.InBacktick = true;
-                else if (current == '[')
-                    state.InBracket = true;
-            }
-
+            end = start;
             return false;
-        }
-
-        private static string JoinRawLines(List<PhysicalLine> lines, int start, int end)
-        {
-            if (start == end)
-                return lines[start].RawText;
-
-            StringBuilder builder = new StringBuilder();
-            for (int i = start; i <= end; i++)
-            {
-                builder.Append(lines[i].RawText);
-                if (i < end)
-                    builder.Append(lines[i].LineEnding);
-            }
-            return builder.ToString();
-        }
-
-        private static void SplitTrailingBreak(string text, out string body, out string trailingBreak)
-        {
-            int length = text.Length;
-            if (length >= 2 && text[length - 2] == '\r' && text[length - 1] == '\n')
-            {
-                body = text.Substring(0, length - 2);
-                trailingBreak = "\r\n";
-                return;
-            }
-
-            if (length >= 1 && (text[length - 1] == '\n' || text[length - 1] == '\r'))
-            {
-                body = text.Substring(0, length - 1);
-                trailingBreak = text.Substring(length - 1, 1);
-                return;
-            }
-
-            body = text;
-            trailingBreak = string.Empty;
-        }
-
-        private static int SkipHorizontalWhitespace(string text, int index)
-        {
-            while (index < text.Length && (text[index] == ' ' || text[index] == '\t'))
-                index++;
-            return index;
-        }
-
-        private static int SkipAllWhitespace(string text, int index)
-        {
-            while (index < text.Length && char.IsWhiteSpace(text[index]))
-                index++;
-            return index;
         }
 
         private static int ScanLineComment(string text, int start)
@@ -584,14 +326,14 @@ namespace DB2Sheet.Services
             return index;
         }
 
-        private static int ScanDelimited(string text, int start, char quote)
+        private static int ScanDelimited(string text, int start, char open, char close)
         {
             int index = start + 1;
             while (index < text.Length)
             {
-                if (text[index] == quote)
+                if (text[index] == close)
                 {
-                    if (index + 1 < text.Length && text[index + 1] == quote)
+                    if (index + 1 < text.Length && text[index + 1] == close)
                     {
                         index += 2;
                         continue;
@@ -603,53 +345,39 @@ namespace DB2Sheet.Services
             return text.Length;
         }
 
-        private static int ScanBracketIdentifier(string text, int start)
+        private static int TrimTrailingLineBreak(string text, int start, int end)
         {
-            int index = start + 1;
-            while (index < text.Length)
-            {
-                if (text[index] == ']')
-                {
-                    if (index + 1 < text.Length && text[index + 1] == ']')
-                    {
-                        index += 2;
-                        continue;
-                    }
-                    return index + 1;
-                }
-                index++;
-            }
-            return text.Length;
+            if (end - 2 >= start && text[end - 2] == '\r' && text[end - 1] == '\n') return end - 2;
+            if (end - 1 >= start && (text[end - 1] == '\n' || text[end - 1] == '\r')) return end - 1;
+            return end;
         }
 
-        private struct LexState
+        private static int SkipSingleLineBreak(string text, int index)
         {
-            public bool InSingleQuote;
-            public bool InDoubleQuote;
-            public bool InBacktick;
-            public bool InBracket;
-            public int BlockCommentDepth;
-
-            public bool IsNormal
-            {
-                get { return !InSingleQuote && !InDoubleQuote && !InBacktick && !InBracket && BlockCommentDepth == 0; }
-            }
+            if (index >= text.Length) return index;
+            if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n') return index + 2;
+            if (text[index] == '\r' || text[index] == '\n') return index + 1;
+            return index;
         }
 
-        private struct PhysicalLine
+        private static void SplitTrailingBreak(string text, out string body, out string trailingBreak)
         {
-            public PhysicalLine(string rawText, string lineEnding, bool hasLineComment, LexState endState)
-            {
-                RawText = rawText;
-                LineEnding = lineEnding;
-                HasLineComment = hasLineComment;
-                EndState = endState;
-            }
+            int length = text.Length;
+            int trimmed = TrimTrailingLineBreak(text, 0, length);
+            body = trimmed == length ? text : text.Substring(0, trimmed);
+            trailingBreak = trimmed == length ? string.Empty : text.Substring(trimmed, length - trimmed);
+        }
 
-            public string RawText { get; }
-            public string LineEnding { get; }
-            public bool HasLineComment { get; }
-            public LexState EndState { get; }
+        private static int SkipHorizontalWhitespace(string text, int index)
+        {
+            while (index < text.Length && (text[index] == ' ' || text[index] == '\t')) index++;
+            return index;
+        }
+
+        private static int SkipAllWhitespace(string text, int index)
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index])) index++;
+            return index;
         }
     }
 }

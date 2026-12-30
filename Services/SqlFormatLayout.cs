@@ -176,13 +176,11 @@ namespace DB2Sheet.Services
             bool inWindowSpec = context == ContextKind.WindowOver;
             bool inBetween = false;
             bool inSelectHeader = false;
-            bool inGroupCommaWrap = false;
             bool inSetArgs = false;
             int itemIndent = baseIndent + IndentSize;
             int bracketDepth = 0;
 
             // IN 长列表宽折行状态
-            int inLineCurrentWidth = 0;
             bool inLineHasItem = false;
 
             while (_pos < endExclusive)
@@ -265,32 +263,6 @@ namespace DB2Sheet.Services
                     }
                 }
 
-                // 处理窗口函数 OVER (...) 内部子句换行
-                if (context == ContextKind.WindowOver && inGroupCommaWrap)
-                {
-                    if (IsTwoWordClause(_pos, endExclusive, "PARTITION", "BY")
-                        || IsTwoWordClause(_pos, endExclusive, "ORDER", "BY"))
-                    {
-                        if (_writer.HasContent && !_writer.AtLineStart)
-                            _writer.EnsureNewline(baseIndent);
-                        _writer.EmitWord(UpperText(_tokens[_pos]));
-                        _pos++;
-                        SkipAndEmitInlineCommentIfAny(endExclusive, baseIndent);
-                        _writer.EmitWord(UpperText(_tokens[_pos]));
-                        _pos++;
-                        inBetween = false;
-                        continue;
-                    }
-                    if (!inBetween && (token.IsKeyword("ROWS") || token.IsKeyword("RANGE") || token.IsKeyword("GROUPS"))
-                        && IsWindowFrameStart(_pos, endExclusive))
-                    {
-                        _writer.EnsureNewline(baseIndent);
-                        _writer.EmitWord(UpperText(token));
-                        _pos++;
-                        continue;
-                    }
-                }
-
                 // 处理 CASE ... END
                 if (token.IsKeyword("CASE"))
                 {
@@ -303,11 +275,6 @@ namespace DB2Sheet.Services
                 if (token.Kind == SqlFormatTokenKind.LeftParen)
                 {
                     HandleLeftParen(endExclusive, baseIndent, context, clause, inSelectHeader, inFetch, inWindowSpec);
-                    if (context == ContextKind.InList && inGroupCommaWrap)
-                    {
-                        inLineCurrentWidth = _writer.CurrentLineLength;
-                        inLineHasItem = true;
-                    }
                     continue;
                 }
 
@@ -353,7 +320,7 @@ namespace DB2Sheet.Services
                         _pos++;
                     }
 
-                    if (ShouldBreakAfterComma(context, clause, inGroupCommaWrap, inSetArgs))
+                    if (ShouldBreakAfterComma(context, clause, inSetArgs))
                     {
                         _writer.EnsureNewline(itemIndent);
                         inLineHasItem = false;
@@ -361,11 +328,10 @@ namespace DB2Sheet.Services
                     else if (context == ContextKind.InList && !_compact && _writer.HasNewlineSinceOpen)
                     {
                         // 长 IN 列表：按目标行宽自动折行
-                        int nextItemWidth = MeasureNextListItemWidth(_pos, endExclusive, inFetch, inWindowSpec);
+                        int nextItemWidth = MeasureNextListItemWidth(_pos, endExclusive);
                         if (_writer.CurrentLineLength + 1 + nextItemWidth > InWrapMaxWidth && inLineHasItem)
                         {
                             _writer.EnsureNewline(itemIndent);
-                            inLineCurrentWidth = itemIndent;
                             inLineHasItem = false;
                         }
                     }
@@ -389,31 +355,15 @@ namespace DB2Sheet.Services
 
                 // 处理普通单词、数字、字符串、引号标识符、变量
                 if (token.Kind == SqlFormatTokenKind.Word)
-                {
-                    // 在 IN 长列表中测量当前项前换行状态
-                    if (context == ContextKind.InList && !_compact && !_writer.AtLineStart && inLineHasItem == false)
-                    {
-                        // 已在新行首
-                    }
                     EmitFormattedWord(token, context, inFetch, inWindowSpec);
-                }
                 else
-                {
                     _writer.EmitValue(token.Text);
-                }
 
                 if (context == ContextKind.InList)
-                {
                     inLineHasItem = true;
-                    inLineCurrentWidth = _writer.CurrentLineLength;
-                }
 
                 _pos++;
             }
-
-            // 防止未使用变量警告
-            if (inLineCurrentWidth < 0)
-                inGroupCommaWrap = false;
         }
 
         private void FormatCteBlock(int endExclusive, int baseIndent)
@@ -954,7 +904,6 @@ namespace DB2Sheet.Services
             bool inWhenCondition = false;
             bool currentWhenMultiline = false;
             bool inBetween = false;
-            int whenLineStartLength = 0;
 
             while (_pos <= info.EndIndex && _pos < _tokens.Count)
             {
@@ -973,7 +922,6 @@ namespace DB2Sheet.Services
                     currentWhenMultiline = false;
                     inBetween = false;
                     _writer.EnsureNewline(whenIndent);
-                    whenLineStartLength = whenIndent;
                     _writer.EmitWord("WHEN");
                     _pos++;
                     continue;
@@ -992,7 +940,7 @@ namespace DB2Sheet.Services
                         nextIsExpandingCase = nestedCheck.ShouldExpand;
                     }
 
-                    int thenResultWidth = MeasureThenResultWidth(_pos + 1, info.EndIndex + 1, inWindowSpec);
+                    int thenResultWidth = MeasureThenResultWidth(_pos + 1, info.EndIndex + 1);
                     bool shouldBreakThen = currentWhenMultiline
                         || nextIsExpandingCase
                         || (_writer.CurrentLineLength + 6 + thenResultWidth > WhenThenSameLineMaxWidth);
@@ -1111,9 +1059,6 @@ namespace DB2Sheet.Services
                 }
                 _pos++;
             }
-
-            if (whenLineStartLength < 0)
-                inWhenCondition = false;
         }
 
         private void HandleLeftParen(
@@ -1337,7 +1282,7 @@ namespace DB2Sheet.Services
                         lineHasItem = false;
                         continue;
                     }
-                    int nextWidth = MeasureNextListItemWidth(_pos, closeIndex, inFetch, inWindowSpec);
+                    int nextWidth = MeasureNextListItemWidth(_pos, closeIndex);
                     if (lineHasItem && _writer.CurrentLineLength + 1 + nextWidth > InWrapMaxWidth)
                     {
                         _writer.EnsureNewline(itemIndent);
@@ -1979,7 +1924,7 @@ namespace DB2Sheet.Services
                 || clause == ClauseKind.Join;
         }
 
-        private bool ShouldBreakAfterComma(ContextKind context, ClauseKind clause, bool inGroupCommaWrap, bool inSetArgs)
+        private bool ShouldBreakAfterComma(ContextKind context, ClauseKind clause, bool inSetArgs)
         {
             if (_compact) return false;
             if (context == ContextKind.FunctionArgs || context == ContextKind.CastArgs
@@ -1995,8 +1940,7 @@ namespace DB2Sheet.Services
                 || clause == ClauseKind.GroupBy
                 || clause == ClauseKind.OrderBy
                 || clause == ClauseKind.DistributeSortClusterBy
-                || clause == ClauseKind.Window
-                || inGroupCommaWrap;
+                || clause == ClauseKind.Window;
         }
 
         private bool IsCteStart(int withIndex, int endExclusive)
@@ -2174,7 +2118,7 @@ namespace DB2Sheet.Services
             return null;
         }
 
-        private int MeasureThenResultWidth(int start, int endExclusive, bool inWindowSpec)
+        private int MeasureThenResultWidth(int start, int endExclusive)
         {
             int width = 0;
             int parenDepth = 0;
@@ -2191,10 +2135,10 @@ namespace DB2Sheet.Services
                 else if (parenDepth == 0 && t.IsKeyword("END") && caseDepth > 0) caseDepth--;
                 width += EstimateTokenWidth(t, i, i > start);
             }
-            return inWindowSpec ? width : width;
+            return width;
         }
 
-        private int MeasureNextListItemWidth(int start, int endExclusive, bool inFetch, bool inWindowSpec)
+        private int MeasureNextListItemWidth(int start, int endExclusive)
         {
             int width = 0;
             int parenDepth = 0;
@@ -2211,7 +2155,7 @@ namespace DB2Sheet.Services
                 else if (parenDepth == 0 && t.IsKeyword("END") && caseDepth > 0) caseDepth--;
                 width += EstimateTokenWidth(t, i, i > start);
             }
-            return (inFetch || inWindowSpec) ? width : width;
+            return width;
         }
 
         private int EstimateTokenWidth(SqlFormatToken token, int index, bool includeLeadingSpace)

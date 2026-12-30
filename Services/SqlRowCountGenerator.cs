@@ -435,14 +435,14 @@ namespace DB2Sheet.Services
             return result;
         }
 
-        private static string NormalizeSingleLine(string value)
+        internal static string NormalizeSingleLine(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 return string.Empty;
             return value.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' ').Trim();
         }
 
-        private static string StripSqlExtension(string name)
+        internal static string StripSqlExtension(string name)
         {
             if (string.IsNullOrEmpty(name))
                 return string.Empty;
