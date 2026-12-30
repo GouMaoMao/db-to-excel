@@ -43,6 +43,9 @@ namespace DB2Sheet.Infrastructure
         /// <summary>获取 AI 对话目录。一条对话一个文件。</summary>
         public string AiConversationsDirectory => Path.Combine(RootDirectory, "ai-conversations");
 
+        /// <summary>获取 AI 对话图片缓存目录。按内容 SHA-256 去重存放压缩后的图片，按需创建。</summary>
+        public string AiConversationImagesDirectory => Path.Combine(AiConversationsDirectory, "images");
+
         /// <summary>获取 WebView2 用户数据目录。浏览器缓存放在这里，不放安装目录。</summary>
         public string WebView2UserDataDirectory => Path.Combine(RootDirectory, "webview2");
 

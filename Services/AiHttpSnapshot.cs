@@ -27,6 +27,12 @@ namespace DB2Sheet.Services
         private static readonly Regex InlineSecret = new Regex(
             "(?<prefix>(?:api[_-]?key|access[_-]?token|authorization|x-api-key|x-goog-api-key)\\s*[:=]\\s*)(?<value>[^\\s,;\"}]+)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex DataUriImageBase64 = new Regex(
+            "data:(?<mime>image/[a-zA-Z0-9.+-]+);base64,(?<b64>[A-Za-z0-9+/=]{64,})",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex JsonImageBase64 = new Regex(
+            "(?<prefix>\"data\"\\s*:\\s*\")(?<b64>[A-Za-z0-9+/=]{128,})(?<suffix>\")",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>生成与发送逻辑一致的脱敏请求头文本，保留显式头的原顺序。</summary>
         /// <param name="url">实际请求地址，用于补充传输层发送的 Host。</param>
@@ -79,6 +85,10 @@ namespace DB2Sheet.Services
                 match.Groups["name"].Value + ": " + Mask(match.Groups["value"].Value));
             current = InlineSecret.Replace(current, match =>
                 match.Groups["prefix"].Value + Mask(match.Groups["value"].Value));
+            current = DataUriImageBase64.Replace(current, match =>
+                "data:" + match.Groups["mime"].Value + ";base64,[omitted " + match.Groups["b64"].Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " chars]");
+            current = JsonImageBase64.Replace(current, match =>
+                match.Groups["prefix"].Value + "[image base64 omitted, " + match.Groups["b64"].Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " chars]" + match.Groups["suffix"].Value);
             return current;
         }
 

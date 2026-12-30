@@ -558,11 +558,33 @@ namespace DB2Sheet.Services
             IList<AiChatTurn> turns,
             IDictionary<string, object> additionalParameters)
         {
-            List<Dictionary<string, string>> messages = new List<Dictionary<string, string>>();
+            List<Dictionary<string, object>> messages = new List<Dictionary<string, object>>();
             if (!string.IsNullOrWhiteSpace(systemText))
                 messages.Add(Message("system", systemText));
             foreach (AiChatTurn turn in Merge(turns))
-                messages.Add(Message(turn.Role, turn.Text));
+            {
+                if (!HasImages(turn))
+                {
+                    messages.Add(Message(turn.Role, turn.Text));
+                    continue;
+                }
+
+                List<object> parts = new List<object>();
+                if (!string.IsNullOrEmpty(turn.Text))
+                    parts.Add(new Dictionary<string, object> { { "type", "text" }, { "text", turn.Text } });
+                foreach (AiImageAttachment image in turn.Images)
+                {
+                    if (image == null || string.IsNullOrEmpty(image.Base64Data)) continue;
+                    string mime = string.IsNullOrWhiteSpace(image.MimeType) ? "image/png" : image.MimeType;
+                    parts.Add(new Dictionary<string, object>
+                    {
+                        { "type", "image_url" },
+                        { "image_url", new Dictionary<string, object> { { "url", "data:" + mime + ";base64," + image.Base64Data } } }
+                    });
+                }
+
+                messages.Add(new Dictionary<string, object> { { "role", turn.Role }, { "content", parts } });
+            }
             Dictionary<string, object> payload = new Dictionary<string, object>
             {
                 { "model", modelName },
@@ -633,11 +655,39 @@ namespace DB2Sheet.Services
             IList<AiChatTurn> turns,
             IDictionary<string, object> additionalParameters)
         {
-            List<Dictionary<string, string>> messages = new List<Dictionary<string, string>>();
+            List<Dictionary<string, object>> messages = new List<Dictionary<string, object>>();
             foreach (AiChatTurn turn in Merge(turns))
             {
                 string role = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase) ? "assistant" : "user";
-                messages.Add(Message(role, turn.Text));
+                if (!HasImages(turn))
+                {
+                    messages.Add(Message(role, turn.Text));
+                    continue;
+                }
+
+                List<object> parts = new List<object>();
+                foreach (AiImageAttachment image in turn.Images)
+                {
+                    if (image == null || string.IsNullOrEmpty(image.Base64Data)) continue;
+                    string mime = string.IsNullOrWhiteSpace(image.MimeType) ? "image/png" : image.MimeType;
+                    parts.Add(new Dictionary<string, object>
+                    {
+                        { "type", "image" },
+                        {
+                            "source",
+                            new Dictionary<string, object>
+                            {
+                                { "type", "base64" },
+                                { "media_type", mime },
+                                { "data", image.Base64Data }
+                            }
+                        }
+                    });
+                }
+                if (!string.IsNullOrEmpty(turn.Text))
+                    parts.Add(new Dictionary<string, object> { { "type", "text" }, { "text", turn.Text } });
+
+                messages.Add(new Dictionary<string, object> { { "role", role }, { "content", parts } });
             }
 
             Dictionary<string, object> payload = new Dictionary<string, object>
@@ -674,10 +724,32 @@ namespace DB2Sheet.Services
             foreach (AiChatTurn turn in Merge(turns))
             {
                 string role = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase) ? "model" : "user";
+                List<object> parts = new List<object>();
+                if (!HasImages(turn) || !string.IsNullOrEmpty(turn.Text))
+                    parts.Add(new Dictionary<string, string> { { "text", turn.Text ?? string.Empty } });
+                if (HasImages(turn))
+                {
+                    foreach (AiImageAttachment image in turn.Images)
+                    {
+                        if (image == null || string.IsNullOrEmpty(image.Base64Data)) continue;
+                        string mime = string.IsNullOrWhiteSpace(image.MimeType) ? "image/png" : image.MimeType;
+                        parts.Add(new Dictionary<string, object>
+                        {
+                            {
+                                "inline_data",
+                                new Dictionary<string, object>
+                                {
+                                    { "mime_type", mime },
+                                    { "data", image.Base64Data }
+                                }
+                            }
+                        });
+                    }
+                }
                 contents.Add(new Dictionary<string, object>
                 {
                     { "role", role },
-                    { "parts", new object[] { new Dictionary<string, string> { { "text", turn.Text ?? string.Empty } } } }
+                    { "parts", parts }
                 });
             }
 
@@ -912,13 +984,25 @@ namespace DB2Sheet.Services
             return (path ?? string.Empty).TrimEnd('/');
         }
 
-        private static Dictionary<string, string> Message(string role, string text)
+        private static Dictionary<string, object> Message(string role, string text)
         {
-            return new Dictionary<string, string>
+            return new Dictionary<string, object>
             {
                 { "role", role },
                 { "content", text ?? string.Empty }
             };
+        }
+
+        private static bool HasImages(AiChatTurn turn)
+        {
+            if (turn == null || turn.Images == null) return false;
+            foreach (AiImageAttachment image in turn.Images)
+            {
+                if (image != null && !string.IsNullOrEmpty(image.Base64Data))
+                    return true;
+            }
+
+            return false;
         }
 
         private static List<AiChatTurn> Merge(IList<AiChatTurn> turns)
@@ -927,15 +1011,37 @@ namespace DB2Sheet.Services
             if (turns == null) return merged;
             foreach (AiChatTurn turn in turns)
             {
-                if (turn == null || string.IsNullOrWhiteSpace(turn.Text)) continue;
+                bool hasImages = HasImages(turn);
+                if (turn == null || (string.IsNullOrWhiteSpace(turn.Text) && !hasImages)) continue;
                 string role = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase) ? "assistant" : "user";
                 if (merged.Count > 0 && string.Equals(merged[merged.Count - 1].Role, role, StringComparison.Ordinal))
                 {
-                    merged[merged.Count - 1].Text = merged[merged.Count - 1].Text + "\r\n" + turn.Text;
+                    AiChatTurn last = merged[merged.Count - 1];
+                    if (!string.IsNullOrWhiteSpace(turn.Text))
+                        last.Text = string.IsNullOrWhiteSpace(last.Text) ? turn.Text : last.Text + "\r\n" + turn.Text;
+                    if (hasImages)
+                    {
+                        if (last.Images == null) last.Images = new List<AiImageAttachment>();
+                        foreach (AiImageAttachment image in turn.Images)
+                        {
+                            if (image != null && !string.IsNullOrEmpty(image.Base64Data))
+                                last.Images.Add(image);
+                        }
+                    }
                     continue;
                 }
 
-                merged.Add(new AiChatTurn { Role = role, Text = turn.Text });
+                AiChatTurn next = new AiChatTurn { Role = role, Text = turn.Text };
+                if (hasImages)
+                {
+                    next.Images = new List<AiImageAttachment>();
+                    foreach (AiImageAttachment image in turn.Images)
+                    {
+                        if (image != null && !string.IsNullOrEmpty(image.Base64Data))
+                            next.Images.Add(image);
+                    }
+                }
+                merged.Add(next);
             }
 
             return merged;

@@ -50,6 +50,7 @@ namespace DB2Sheet.Services
             Conversations = new AiConversationStore(paths);
             Audit = new AiAuditLog(paths, logger);
             BrowserDataDirectory = paths.WebView2UserDataDirectory;
+            ConversationImagesDirectory = paths.AiConversationImagesDirectory;
         }
 
         /// <summary>模型配置存储。</summary>
@@ -66,6 +67,9 @@ namespace DB2Sheet.Services
 
         /// <summary>WebView2 用户数据目录。对话页的浏览器缓存写在这里。</summary>
         public string BrowserDataDirectory { get; }
+
+        /// <summary>AI 对话图片缓存目录。按内容 SHA-256 存放压缩图片。</summary>
+        public string ConversationImagesDirectory { get; }
 
         /// <summary>用当前输入做一次提问。测试连接时不带 Skill、页签和系统说明。</summary>
         /// <param name="profile">选中的模型配置。</param>
@@ -84,7 +88,7 @@ namespace DB2Sheet.Services
         /// 发出前的审计在调用方线程上完成。进入等待后，网络、解析和结果审计不回到该线程。
         /// 调用方只在拿到回复后更新界面，后台线程不访问 Excel。
         /// </remarks>
-        public async Task<AiReply> AskAsync(
+        public Task<AiReply> AskAsync(
             AiModelProfile profile,
             string apiKey,
             string modelName,
@@ -96,6 +100,35 @@ namespace DB2Sheet.Services
             AiSentCall callDetails,
             CancellationToken cancellationToken = default(CancellationToken))
         {
+            return AskAsync(profile, apiKey, modelName, entry, history, systemText, finalUserText, thinkingLevel, callDetails, null, cancellationToken);
+        }
+
+        /// <summary>用当前输入和可选图片附件做一次提问。仅本轮用户消息附带图片，不重传历史轮次图片。</summary>
+        /// <param name="profile">选中的模型配置。</param>
+        /// <param name="apiKey">已经解开的密钥。</param>
+        /// <param name="modelName">这次实际调用的型号。</param>
+        /// <param name="entry">审计字段。方法会补上哈希、状态和回复。</param>
+        /// <param name="history">此前往来。历史图片不会重发。</param>
+        /// <param name="systemText">系统说明。测试时为空。</param>
+        /// <param name="finalUserText">这一次发给模型的用户消息。</param>
+        /// <param name="thinkingLevel">automatic、off、low、medium 或 high。</param>
+        /// <param name="callDetails">可选的本机请求详情记录，会收到已脱除消息正文和 Base64 图片的 API 参数。</param>
+        /// <param name="images">可选的本轮图片附件列表；仅发送带 Base64 内容的项。</param>
+        /// <param name="cancellationToken">中断实际 HTTP 请求；取消仍尝试记录结果审计。</param>
+        /// <returns>助手回复、可选的 token 计数，以及这次的 HTTP 状态和耗时。</returns>
+        public async Task<AiReply> AskAsync(
+            AiModelProfile profile,
+            string apiKey,
+            string modelName,
+            AiAuditEntry entry,
+            IList<AiChatTurn> history,
+            string systemText,
+            string finalUserText,
+            string thinkingLevel,
+            AiSentCall callDetails,
+            IList<AiImageAttachment> images,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
             cancellationToken.ThrowIfCancellationRequested();
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             if (entry == null) throw new ArgumentNullException(nameof(entry));
@@ -104,8 +137,25 @@ namespace DB2Sheet.Services
 
             List<AiChatTurn> turns = new List<AiChatTurn>();
             if (history != null)
-                turns.AddRange(history.Where(item => item != null));
-            turns.Add(new AiChatTurn { Role = "user", Text = finalUserText ?? string.Empty });
+            {
+                foreach (AiChatTurn item in history)
+                {
+                    if (item == null) continue;
+                    // 仅保留文字历史，避免追问时重复发送旧图 Base64。
+                    turns.Add(new AiChatTurn { Role = item.Role, Text = item.Text });
+                }
+            }
+
+            List<AiImageAttachment> sendImages = images == null
+                ? null
+                : images.Where(item => item != null && !string.IsNullOrEmpty(item.Base64Data)).ToList();
+            bool hasImages = sendImages != null && sendImages.Count > 0;
+            turns.Add(new AiChatTurn
+            {
+                Role = "user",
+                Text = finalUserText ?? string.Empty,
+                Images = hasImages ? sendImages : null
+            });
 
             AiProtocol protocol = AiProtocolNames.Parse(profile.Protocol);
             IDictionary<string, object> parameters = _thinkingMappings.Resolve(
@@ -202,8 +252,10 @@ namespace DB2Sheet.Services
                     callDetails.Failure = entry.AssistantText;
                 }
                 WriteRequestAudit(entry);
-                throw new InvalidOperationException(
-                    "模型请求失败（HTTP " + result.StatusCode.ToString() + "）。" + entry.AssistantText);
+                string message = "模型请求失败（HTTP " + result.StatusCode.ToString() + "）。" + entry.AssistantText;
+                if (hasImages && (result.StatusCode == 400 || result.StatusCode == 422))
+                    message += Environment.NewLine + "（若当前模型不支持图片输入，请切换支持视觉的模型后重试。）";
+                throw new InvalidOperationException(message);
             }
 
             string reply;

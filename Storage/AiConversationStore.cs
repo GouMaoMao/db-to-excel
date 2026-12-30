@@ -490,6 +490,24 @@ namespace DB2Sheet.Storage
                 Sent = new List<AiSentSection>(),
                 Call = CopyCall(turn.Call)
             };
+            if (turn.Images != null && turn.Images.Count > 0)
+            {
+                copy.Images = new List<AiImageAttachment>();
+                foreach (AiImageAttachment image in turn.Images)
+                {
+                    if (image == null) continue;
+                    copy.Images.Add(new AiImageAttachment
+                    {
+                        FileName = image.FileName,
+                        MimeType = image.MimeType,
+                        Width = image.Width,
+                        Height = image.Height,
+                        ByteSize = image.ByteSize,
+                        Sha256 = image.Sha256,
+                        StoredFile = image.StoredFile
+                    });
+                }
+            }
             if (turn.Sent == null) return copy;
             foreach (AiSentSection section in turn.Sent)
             {

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Web.Script.Serialization;
 
 namespace DB2Sheet.Models
 {
@@ -105,8 +107,50 @@ namespace DB2Sheet.Models
         /// <summary>这次调用的地址、模型和响应。只有用户轮次可能有值，旧对话为空。不含密钥。</summary>
         public AiSentCall Call { get; set; }
 
+        /// <summary>附带的图片元数据列表。只有用户轮次可能有值，不含 Base64 正文。</summary>
+        public List<AiImageAttachment> Images { get; set; }
+
         /// <summary>标识该助手轮次是否为失败、超时或取消产生的结果说明。</summary>
         public bool IsError { get; set; }
+    }
+
+    /// <summary>AI 对话附带的图片元数据；压缩后实体落盘到图片缓存目录，Base64 仅在发送期间留存内存。</summary>
+    public sealed class AiImageAttachment
+    {
+        /// <summary>显示用的原始文件名或截图名称。</summary>
+        public string FileName { get; set; }
+
+        /// <summary>编码后的 MIME 类型，如 image/jpeg 或 image/png。</summary>
+        public string MimeType { get; set; }
+
+        /// <summary>压缩后图片像素宽度。</summary>
+        public int Width { get; set; }
+
+        /// <summary>压缩后图片像素高度。</summary>
+        public int Height { get; set; }
+
+        /// <summary>压缩后图片字节数。</summary>
+        public int ByteSize { get; set; }
+
+        /// <summary>压缩后图片字节的小写 SHA-256 十六进制摘要。</summary>
+        public string Sha256 { get; set; }
+
+        /// <summary>缓存在图片目录下的文件名（不含路径）。</summary>
+        public string StoredFile { get; set; }
+
+        /// <summary>运行时 Base64 编码内容，不写入对话 JSON。</summary>
+        [ScriptIgnore]
+        public string Base64Data { get; set; }
+
+        /// <summary>生成用于提示、审计摘要和请求详情的紧凑描述。</summary>
+        public string SummaryText()
+        {
+            double kb = Math.Max(0.1, ByteSize / 1024.0);
+            return (FileName ?? "图片")
+                + " (" + Width.ToString(CultureInfo.InvariantCulture)
+                + "x" + Height.ToString(CultureInfo.InvariantCulture)
+                + ", " + kb.ToString("0.#", CultureInfo.InvariantCulture) + " KB)";
+        }
     }
 
     /// <summary>查看请求与响应详情时记下的一次调用快照。</summary>

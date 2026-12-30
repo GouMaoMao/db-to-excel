@@ -52,6 +52,18 @@ namespace DB2Sheet.Services
         /// <returns>完整 HTML 文档。</returns>
         public static string Document(IList<AiChatTurn> messages, AiChatTurn pendingUser, bool waiting, bool allowSqlCompare)
         {
+            return Document(messages, pendingUser, waiting, allowSqlCompare, null);
+        }
+
+        /// <summary>生成整页 HTML，支持从内存 Base64 或本地图片缓存目录渲染用户气泡缩略图。</summary>
+        /// <param name="messages">已经落盘的往来。可为空。</param>
+        /// <param name="pendingUser">尚未落盘、正在等待回复的问题。为空表示没有。带发送原文时气泡下有链接。</param>
+        /// <param name="waiting">为 true 时在刚发出的问题下面显示助手位的三个圆点。</param>
+        /// <param name="allowSqlCompare">为 true 时在助手消息的 SQL 代码块右上角渲染「对比」图标按钮；只读「其他」记录传 false。</param>
+        /// <param name="imagesDirectory">图片缓存目录；可为空。</param>
+        /// <returns>完整 HTML 文档。</returns>
+        public static string Document(IList<AiChatTurn> messages, AiChatTurn pendingUser, bool waiting, bool allowSqlCompare, string imagesDirectory)
+        {
             StringBuilder body = new StringBuilder();
             if (messages != null)
             {
@@ -69,12 +81,12 @@ namespace DB2Sheet.Services
                         && string.Equals(messages[index + 1].Role, "assistant", StringComparison.OrdinalIgnoreCase)
                             ? messages[index + 1]
                             : null;
-                    AppendTurn(body, turn, index, response, pairedAssistant, allowSqlCompare);
+                    AppendTurn(body, turn, index, response, pairedAssistant, allowSqlCompare, imagesDirectory);
                 }
             }
 
-            if (pendingUser != null && !string.IsNullOrEmpty(pendingUser.Text))
-                AppendTurn(body, pendingUser, -1, null, null, false);
+            if (pendingUser != null && (!string.IsNullOrEmpty(pendingUser.Text) || (pendingUser.Images != null && pendingUser.Images.Count > 0)))
+                AppendTurn(body, pendingUser, -1, null, null, false, imagesDirectory);
             if (waiting)
             {
                 body.Append("<div class=\"turn assistant\"><div class=\"bubble\">");
@@ -97,6 +109,12 @@ namespace DB2Sheet.Services
                 + ".turn.assistant .bubble{background:#f3f3f3;}"
                 + ".turn.assistant.error .bubble{background:#fdf2f2;border:1px solid #f3c4c4;color:#a4262c;}"
                 + ".turn.user .bubble{background:#e7f0fe;white-space:pre-wrap;}"
+                + ".turn-images{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;}"
+                + ".turn-images.only{margin-bottom:0;}"
+                + ".turn-image{max-width:160px;max-height:110px;border-radius:6px;border:1px solid rgba(0,0,0,0.08);object-fit:cover;display:block;background:#fff;}"
+                + ".turn-image-link{display:inline-block;line-height:0;cursor:pointer;}"
+                + ".turn-image:hover{opacity:0.9;}"
+                + ".turn-image-missing{display:inline-block;padding:3px 6px;border-radius:4px;background:rgba(0,0,0,0.06);color:#666;font-size:11px;}"
                 + ".meta.turn-info{color:#666;}"
                 + ".bubble p{margin:0 0 6px;}"
                 + ".bubble p:last-child{margin-bottom:0;}"
@@ -392,7 +410,8 @@ namespace DB2Sheet.Services
             int index,
             AiSentCall response,
             AiChatTurn pairedAssistant,
-            bool allowSqlCompare)
+            bool allowSqlCompare,
+            string imagesDirectory)
         {
             bool assistant = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase);
             bool isPending = index < 0;
@@ -402,9 +421,42 @@ namespace DB2Sheet.Services
                 body.Append("<div class=\"turn user\">");
             body.Append("<div class=\"stack\"><div class=\"bubble\">");
             if (assistant)
+            {
                 body.Append(DecorateCode(AssistantFragment(turn.Text), index, allowSqlCompare));
+            }
             else
-                body.Append(WebUtility.HtmlEncode(turn.Text ?? string.Empty));
+            {
+                bool hasImages = turn.Images != null && turn.Images.Count > 0;
+                bool hasText = !string.IsNullOrEmpty(turn.Text);
+                if (hasImages)
+                {
+                    string turnKey = isPending ? "pending" : index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    body.Append(hasText ? "<div class=\"turn-images\">" : "<div class=\"turn-images only\">");
+                    for (int imgIndex = 0; imgIndex < turn.Images.Count; imgIndex++)
+                    {
+                        AiImageAttachment image = turn.Images[imgIndex];
+                        if (image == null) continue;
+                        string dataUri = AiImageHelper.TryLoadDataUri(image, imagesDirectory);
+                        string alt = WebUtility.HtmlEncode(image.FileName ?? "图片");
+                        string title = TipAttribute("点击查看大图\n" + image.SummaryText());
+                        if (!string.IsNullOrEmpty(dataUri))
+                        {
+                            string href = "https://db2sheet.invalid/image/"
+                                + turnKey + "/" + imgIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            body.Append("<a class=\"turn-image-link\" draggable=\"false\" href=\"").Append(href)
+                                .Append("\" title=\"").Append(title).Append("\">")
+                                .Append("<img class=\"turn-image\" src=\"").Append(dataUri).Append("\" alt=\"").Append(alt).Append("\"></a>");
+                        }
+                        else
+                        {
+                            body.Append("<span class=\"turn-image-missing\">[图片已清理：").Append(alt).Append("]</span>");
+                        }
+                    }
+                    body.Append("</div>");
+                }
+                if (hasText)
+                    body.Append(WebUtility.HtmlEncode(turn.Text));
+            }
             body.Append("</div>");
             if (!assistant && turn.Call != null)
             {

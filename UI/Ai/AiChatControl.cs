@@ -134,8 +134,10 @@ namespace DB2Sheet.UI.Ai
         private Form _host;
         private string _pendingConversationId;
         private string _pendingUser;
+        private List<AiImageAttachment> _pendingImages;
         private List<AiSentSection> _pendingSent;
         private AiSentCall _pendingCall;
+        private int _pastedImageCount;
         private int _titleSerial;
 
         /// <summary>创建对话页签图标集合。顺序固定为默认、等待、失败和未读。</summary>
@@ -1026,7 +1028,8 @@ namespace DB2Sheet.UI.Ai
         {
             if (_sending || IsCurrentOther()) return;
             string raw = _input.Text ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(raw))
+            bool hasImageAttachment = _attachments.Any(item => item.IsImage);
+            if (string.IsNullOrWhiteSpace(raw) && !hasImageAttachment)
             {
                 return;
             }
@@ -1062,6 +1065,10 @@ namespace DB2Sheet.UI.Ai
             string conversationId = conversation.Id;
             IList<AiChatTurn> history = conversation.Messages;
             List<Attachment> sentAttachments = new List<Attachment>(_attachments);
+            List<AiImageAttachment> sentImages = sentAttachments
+                .Where(item => item.IsImage)
+                .Select(item => item.Image)
+                .ToList();
             _sending = true;
             _errorConversationIds.Remove(conversationId);
             _unreadConversationIds.Remove(conversationId);
@@ -1072,6 +1079,7 @@ namespace DB2Sheet.UI.Ai
             RebuildAttachmentChips();
             _pendingConversationId = conversationId;
             _pendingUser = raw;
+            _pendingImages = sentImages.Count > 0 ? sentImages : null;
             RefreshConversationTabIcons();
             ShowTranscript();
             try
@@ -1144,6 +1152,16 @@ namespace DB2Sheet.UI.Ai
                 StringBuilder context = new StringBuilder();
                 foreach (Attachment attachment in sentAttachments)
                 {
+                    if (attachment.IsImage)
+                    {
+                        sent.Add(new AiSentSection
+                        {
+                            Kind = AiSentSection.Citation,
+                            Title = "图片：" + (attachment.Image.FileName ?? "图片"),
+                            Body = attachment.Image.SummaryText()
+                        });
+                        continue;
+                    }
                     string safeBody = AiTextRedactor.Redact(attachment.Body, out string note);
                     sent.Add(new AiSentSection
                     {
@@ -1174,12 +1192,15 @@ namespace DB2Sheet.UI.Ai
                 _pendingSent = sent;
                 _pendingCall = call;
 
+                string questionForModel = string.IsNullOrWhiteSpace(safeUser) && sentImages.Count > 0
+                    ? "请结合附带图片回答。"
+                    : safeUser;
                 string finalUser = AiAssistant.ComposeUserMessage(
                     dialect,
                     attachSql,
                     attachSql ? snapshot.TabName : string.Empty,
                     safeSql,
-                    safeUser,
+                    questionForModel,
                     context.ToString());
                 string apiKey = AiSecretProtector.Unprotect(model.Profile.ProtectedKey);
                 AiAuditEntry entry = new AiAuditEntry
@@ -1214,13 +1235,15 @@ namespace DB2Sheet.UI.Ai
                     system,
                     finalUser,
                     _thinkingLevel,
-                    call);
+                    call,
+                    sentImages);
                 RunOnUiThread(() =>
                 {
                     if (IsDisposed) return;
                     call.HttpStatus = reply.HttpStatus;
                     call.ElapsedMs = reply.ElapsedMs;
                     _pendingUser = null;
+                    _pendingImages = null;
                     _pendingConversationId = null;
                     _pendingSent = null;
                     _pendingCall = null;
@@ -1231,7 +1254,8 @@ namespace DB2Sheet.UI.Ai
                         Role = "user",
                         Text = safeUser,
                         Sent = sent,
-                        Call = call
+                        Call = call,
+                        Images = sentImages.Count > 0 ? sentImages : null
                     });
                     _assistant.Conversations.Append(conversationId, new AiChatTurn
                     {
@@ -1255,6 +1279,7 @@ namespace DB2Sheet.UI.Ai
                 {
                     if (IsDisposed) return;
                     _pendingUser = null;
+                    _pendingImages = null;
                     _pendingConversationId = null;
                     _pendingSent = null;
                     _pendingCall = null;
@@ -1265,7 +1290,12 @@ namespace DB2Sheet.UI.Ai
                     if (_attachments.Count == 0)
                     {
                         foreach (Attachment item in sentAttachments)
-                            AddAttachment(item.Label, item.Body, item.Kind);
+                        {
+                            if (item.IsImage)
+                                AddImageAttachment(item.Image);
+                            else
+                                AddAttachment(item.Label, item.Body, item.Kind);
+                        }
                     }
                     RefreshConversationTabIcons();
                     ShowTranscript();
@@ -1545,6 +1575,14 @@ namespace DB2Sheet.UI.Ai
                 }
             }
 
+            if (e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.V && Clipboard.ContainsImage())
+            {
+                e.SuppressKeyPress = true;
+                e.Handled = true;
+                PasteClipboardImage();
+                return;
+            }
+
             if (e.KeyCode != Keys.Enter || e.Shift || e.Control || e.Alt) return;
             e.SuppressKeyPress = true;
             e.Handled = true;
@@ -1587,6 +1625,7 @@ namespace DB2Sheet.UI.Ai
             AiMentionSource source = _readMentions() ?? new AiMentionSource();
             List<MentionChoice> choices = new List<MentionChoice>();
             choices.Add(new MentionChoice("文件", MentionKind.File, null, null));
+            choices.Add(new MentionChoice("图片", MentionKind.Image, null, null));
             if (source.HasPreview && !string.IsNullOrWhiteSpace(source.PreviewText))
                 choices.Add(new MentionChoice("结果预览", MentionKind.Preview, source.PreviewLabel, source.PreviewText));
             else
@@ -1636,6 +1675,12 @@ namespace DB2Sheet.UI.Ai
             if (choice.Kind == MentionKind.File)
             {
                 AttachFile();
+                return;
+            }
+
+            if (choice.Kind == MentionKind.Image)
+            {
+                AttachImageFiles();
                 return;
             }
 
@@ -1700,6 +1745,97 @@ namespace DB2Sheet.UI.Ai
             _mentionStart = -1;
         }
 
+        private void AttachImageFiles()
+        {
+            RemoveMentionToken();
+            int remaining = AiImageHelper.MaxImagesPerTurn - _attachments.Count(item => item.IsImage);
+            if (remaining <= 0)
+            {
+                MessageDialog.Info(FindForm(), "每轮最多附带 " + AiImageHelper.MaxImagesPerTurn.ToString(CultureInfo.InvariantCulture) + " 张图片。", "AI 对话");
+                return;
+            }
+
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "选择要发送的图片";
+                dialog.Filter = "图片文件|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|所有文件|*.*";
+                dialog.Multiselect = true;
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                try
+                {
+                    foreach (string path in dialog.FileNames.Take(remaining))
+                    {
+                        AiImageAttachment image = AiImageHelper.FromFile(path, _assistant.ConversationImagesDirectory);
+                        AddImageAttachment(image);
+                    }
+                    if (dialog.FileNames.Length > remaining)
+                        ShowWorkspaceNotice("已达到单轮 " + AiImageHelper.MaxImagesPerTurn.ToString(CultureInfo.InvariantCulture) + " 张图片上限");
+                }
+                catch (Exception exception)
+                {
+                    MessageDialog.Error(FindForm(), exception);
+                }
+            }
+        }
+
+        private void PasteClipboardImage()
+        {
+            if (_sending || IsCurrentOther()) return;
+            if (_attachments.Count(item => item.IsImage) >= AiImageHelper.MaxImagesPerTurn)
+            {
+                ShowWorkspaceNotice("每轮最多附带 " + AiImageHelper.MaxImagesPerTurn.ToString(CultureInfo.InvariantCulture) + " 张图片");
+                return;
+            }
+
+            try
+            {
+                using (Image clip = Clipboard.GetImage())
+                {
+                    if (clip == null) return;
+                    _pastedImageCount++;
+                    string name = "截图" + _pastedImageCount.ToString(CultureInfo.InvariantCulture) + ".png";
+                    AiImageAttachment image = AiImageHelper.FromImage(clip, name, _assistant.ConversationImagesDirectory);
+                    AddImageAttachment(image);
+                }
+            }
+            catch (Exception exception)
+            {
+                MessageDialog.Error(FindForm(), exception);
+            }
+        }
+
+        private void AddImageAttachment(AiImageAttachment image)
+        {
+            if (image == null) return;
+            Attachment attachment = new Attachment
+            {
+                Label = image.FileName ?? "图片",
+                Image = image,
+                Kind = MentionKind.Image
+            };
+            Button chip = ReferenceChip(MentionKind.Image);
+            chip.Text = CloseMark.Caption(attachment.Label, chip.Font);
+            attachment.View = chip;
+            chip.MouseDown += (sender, args) =>
+            {
+                if (args.Button != MouseButtons.Left) return;
+                if (CloseMark.Hit(chip.ClientRectangle, args.Location, chip.Font))
+                {
+                    _attachments.Remove(attachment);
+                    BeginInvoke(new Action(RebuildAttachmentChips));
+                    return;
+                }
+
+                Guard(() => AiAttachmentPreviewForm.ShowImage(FindForm(), image, _assistant.ConversationImagesDirectory));
+            };
+            _tips.SetToolTip(chip, "点击预览图片，点右侧 × 移除" + Environment.NewLine + image.SummaryText());
+            _attachments.Add(attachment);
+            chip.Visible = !IsCurrentOther();
+            _chipRow.Controls.Add(chip);
+            UpdateSendButton();
+            LayoutComposer();
+        }
+
         private void AddAttachment(string label, string body, MentionKind kind)
         {
             Attachment attachment = new Attachment
@@ -1714,9 +1850,14 @@ namespace DB2Sheet.UI.Ai
             chip.MouseDown += (sender, args) =>
             {
                 if (args.Button != MouseButtons.Left) return;
-                if (!CloseMark.Hit(chip.ClientRectangle, args.Location, chip.Font)) return;
-                _attachments.Remove(attachment);
-                BeginInvoke(new Action(RebuildAttachmentChips));
+                if (CloseMark.Hit(chip.ClientRectangle, args.Location, chip.Font))
+                {
+                    _attachments.Remove(attachment);
+                    BeginInvoke(new Action(RebuildAttachmentChips));
+                    return;
+                }
+
+                Guard(() => AiAttachmentPreviewForm.ShowText(FindForm(), attachment.Label, attachment.Body));
             };
             _tips.SetToolTip(chip, kind == MentionKind.Preview ? AppPresentation.AiPreviewChipTip : AppPresentation.AiAttachmentChipTip);
             _attachments.Add(attachment);
@@ -1753,6 +1894,7 @@ namespace DB2Sheet.UI.Ai
                 }
             }
 
+            UpdateSendButton();
             LayoutComposer();
         }
 
@@ -1944,17 +2086,25 @@ namespace DB2Sheet.UI.Ai
         private void UpdateSendButton()
         {
             if (_send == null || _send.IsDisposed) return;
-            bool canSend = !IsCurrentOther() && !_sending && !string.IsNullOrWhiteSpace(_input.Text);
+            bool hasContent = !string.IsNullOrWhiteSpace(_input.Text) || _attachments.Any(item => item.IsImage);
+            bool canSend = !IsCurrentOther() && !_sending && hasContent;
             if (_send.Enabled != canSend) _send.Enabled = canSend;
         }
 
-        /// <summary>只有点中引用文字末尾的关闭标记才去掉这次页签。</summary>
+        /// <summary>点中引用文字末尾的关闭标记去掉这次页签；点主体区域则只读预览当前 SQL。</summary>
         private void SqlRefMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-            if (!CloseMark.Hit(_sqlRef.ClientRectangle, e.Location, _sqlRef.Font)) return;
-            _omitSql = true;
-            RefreshSqlReference();
+            if (CloseMark.Hit(_sqlRef.ClientRectangle, e.Location, _sqlRef.Font))
+            {
+                _omitSql = true;
+                RefreshSqlReference();
+                return;
+            }
+
+            AiEditorSnapshot snapshot = _readEditor();
+            if (snapshot != null && snapshot.HasTab)
+                Guard(() => AiAttachmentPreviewForm.ShowText(FindForm(), snapshot.TabName, snapshot.Sql));
         }
 
         private void CloseByGlyph(string id)
@@ -2095,6 +2245,21 @@ namespace DB2Sheet.UI.Ai
             const string sentPrefix = "/sent/";
             const string responsePrefix = "/response/";
             const string comparePrefix = "/compare/";
+            const string imagePrefix = "/image/";
+            if (path.StartsWith(imagePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string[] parts = path.Substring(imagePrefix.Length).Trim('/').Split('/');
+                if (parts.Length != 2
+                    || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int imageIndex))
+                    return false;
+                string turnKey = parts[0];
+                if (!string.Equals(turnKey, "pending", StringComparison.OrdinalIgnoreCase)
+                    && !int.TryParse(turnKey, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                    return false;
+                if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke(new Action(() => Guard(() => ShowTranscriptImage(turnKey, imageIndex))));
+                return true;
+            }
             if (path.StartsWith(comparePrefix, StringComparison.OrdinalIgnoreCase))
             {
                 string[] parts = path.Substring(comparePrefix.Length).Trim('/').Split('/');
@@ -2153,6 +2318,36 @@ namespace DB2Sheet.UI.Ai
 
             if (decision == AiSqlDiffDecision.ReplaceCurrent)
                 _replaceActiveSql?.Invoke(suggestedSql);
+        }
+
+        /// <summary>放大预览对话气泡中的图片缩略图。</summary>
+        /// <param name="turnKey">pending 或用户消息序号。</param>
+        /// <param name="imageIndex">图片在该轮 <see cref="AiChatTurn.Images"/> 中的 0 基索引。</param>
+        private void ShowTranscriptImage(string turnKey, int imageIndex)
+        {
+            if (IsDisposed || imageIndex < 0) return;
+            IList<AiImageAttachment> images = null;
+            if (string.Equals(turnKey, "pending", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(_currentId, _pendingConversationId, StringComparison.OrdinalIgnoreCase))
+                    images = _pendingImages;
+            }
+            else if (int.TryParse(turnKey, NumberStyles.None, CultureInfo.InvariantCulture, out int turnIndex))
+            {
+                AiConversation conversation = Current();
+                if (conversation != null
+                    && conversation.Messages != null
+                    && turnIndex >= 0
+                    && turnIndex < conversation.Messages.Count
+                    && conversation.Messages[turnIndex] != null)
+                {
+                    images = conversation.Messages[turnIndex].Images;
+                }
+            }
+
+            if (images == null || imageIndex >= images.Count || images[imageIndex] == null)
+                return;
+            AiAttachmentPreviewForm.ShowImage(FindForm(), images[imageIndex], _assistant.ConversationImagesDirectory);
         }
 
         /// <summary>按序号或等待中的这一轮打开请求详情。已有回复时带上那一次的输入 token 和调用信息。</summary>
@@ -2343,7 +2538,7 @@ namespace DB2Sheet.UI.Ai
         {
             if (!_transcript.IsReady) return;
             AiConversation conversation = Current();
-            bool pendingHere = !string.IsNullOrEmpty(_pendingUser)
+            bool pendingHere = (!string.IsNullOrEmpty(_pendingUser) || (_pendingImages != null && _pendingImages.Count > 0))
                 && string.Equals(_currentId, _pendingConversationId, StringComparison.OrdinalIgnoreCase);
             AiChatTurn pending = null;
             if (pendingHere)
@@ -2352,6 +2547,7 @@ namespace DB2Sheet.UI.Ai
                 {
                     Role = "user",
                     Text = _pendingUser,
+                    Images = _pendingImages,
                     Sent = _pendingSent,
                     Call = _pendingCall
                 };
@@ -2361,7 +2557,8 @@ namespace DB2Sheet.UI.Ai
                 conversation == null ? null : conversation.Messages,
                 pending,
                 pendingHere && _sending,
-                !IsCurrentOther());
+                !IsCurrentOther(),
+                _assistant.ConversationImagesDirectory);
             _transcript.Render(html);
         }
 
@@ -2711,6 +2908,9 @@ namespace DB2Sheet.UI.Ai
                 case MentionKind.File:
                     fileName = "icon_file.png";
                     break;
+                case MentionKind.Image:
+                    fileName = "icon_image.png";
+                    break;
                 default:
                     fileName = "icon_attachment.png";
                     break;
@@ -2814,14 +3014,17 @@ namespace DB2Sheet.UI.Ai
         {
             public string Label { get; set; }
             public string Body { get; set; }
+            public AiImageAttachment Image { get; set; }
             public MentionKind Kind { get; set; }
             public bool Preview { get { return Kind == MentionKind.Preview; } }
+            public bool IsImage { get { return Kind == MentionKind.Image && Image != null; } }
             public Control View { get; set; }
         }
 
         private enum MentionKind
         {
             File,
+            Image,
             Preview,
             Query
         }

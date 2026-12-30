@@ -879,12 +879,12 @@ namespace DB2Sheet.UI.Shared.Presentation
         /// <summary>查询页签引用的悬浮提示。</summary>
         public const string AiSqlRefTip =
             "当前查询\r\n"
-            + "发送该页完整 SQL；点击 × 可在本次移除。";
+            + "点击预览内容；点击 × 可在本次移除。";
 
         /// <summary>用 @ 附上的预览芯片的悬浮提示。</summary>
         public const string AiPreviewChipTip =
             "预览引用\r\n"
-            + "发送当前预览；点击 × 可在本次移除。";
+            + "点击预览内容；点击 × 可在本次移除。";
 
         /// <summary>用户气泡下「查看请求详情」的文字。</summary>
         public const string AiSentLink = "查看请求详情";
@@ -1026,7 +1026,7 @@ namespace DB2Sheet.UI.Shared.Presentation
         /// <summary>用 @ 附上的方案或文件芯片的悬浮提示。</summary>
         public const string AiAttachmentChipTip =
             "引用\r\n"
-            + "这次会发给模型的内容。点末尾「×」后去掉。";
+            + "点击预览内容；点末尾「×」后去掉。";
 
         /// <summary>未勾选 Skill 时替换输入框下方说明的提醒，不阻止发送。</summary>
         public const string AiNoSkillHint =
