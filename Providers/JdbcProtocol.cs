@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Web.Script.Serialization;
 
 namespace DB2Sheet.Providers
 {
@@ -193,42 +195,80 @@ namespace DB2Sheet.Providers
                 ["rowLimit"] = request.RowLimit,
                 ["tables"] = WriteTables(request.Tables)
             };
-            return JdbcJson.Serialize(payload);
+            return CreateSerializer().Serialize(payload);
         }
 
         /// <summary>解析转接进程写出的一帧响应。</summary>
         /// <param name="line">一行 JSON。</param>
         /// <returns>响应对象。</returns>
-        /// <exception cref="FormatException">该行不是 JSON 对象。</exception>
+        /// <exception cref="FormatException">该行不是合法 JSON 对象。</exception>
         public static JdbcBridgeReply ReadReply(string line)
         {
-            object parsed = JdbcJson.Parse(line);
-            Dictionary<string, object> payload = parsed as Dictionary<string, object>;
-            if (payload == null)
+            object parsed;
+            try
             {
-                throw new FormatException("JDBC 响应必须是 JSON 对象。");
+                parsed = CreateSerializer().DeserializeObject(line ?? string.Empty);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new FormatException("JDBC 响应不是合法 JSON。", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new FormatException("JDBC 响应解析失败。", ex);
             }
 
-            JdbcBridgeReply reply = new JdbcBridgeReply
+            Dictionary<string, object> payload = parsed as Dictionary<string, object>;
+            if (payload == null)
+                throw new FormatException("JDBC 响应必须是 JSON 对象。");
+
+            return new JdbcBridgeReply
             {
                 Id = Text(payload, "id"),
                 Type = Text(payload, "type"),
                 Stage = Text(payload, "stage"),
                 Message = Text(payload, "message"),
-                Columns = ReadColumns(payload),
+                Columns = ReadList(payload, "columns", row => new JdbcColumnInfo
+                {
+                    Name = Text(row, "name"),
+                    Type = Text(row, "type"),
+                    Comment = Text(row, "comment"),
+                    Catalog = Text(row, "catalog"),
+                    Schema = Text(row, "schema"),
+                    Table = Text(row, "table"),
+                    SourceColumn = Text(row, "sourceColumn")
+                }),
                 ActiveScope = Text(payload, "activeScope"),
                 Rows = ReadRows(payload),
-                Names = ReadNames(payload),
-                Objects = ReadObjects(payload),
-                Fields = ReadFields(payload),
+                Names = ReadStrings(payload, "names", true),
+                Objects = ReadList(payload, "objects", row => new JdbcObjectInfo
+                {
+                    Schema = Text(row, "schema"),
+                    Name = Text(row, "name"),
+                    Kind = Text(row, "kind"),
+                    Comment = Text(row, "comment"),
+                    SqlName = Text(row, "sqlName"),
+                    SqlNameError = Text(row, "sqlNameError")
+                }),
+                Fields = ReadList(payload, "fields", row => new JdbcFieldInfo
+                {
+                    Schema = Text(row, "schema"),
+                    Table = Text(row, "table"),
+                    Name = Text(row, "name"),
+                    Comment = Text(row, "comment"),
+                    DataType = Text(row, "dataType"),
+                    IsNullable = NullableFlag(row, "isNullable"),
+                    IsPrimaryKey = NullableFlag(row, "isPrimaryKey"),
+                    IsForeignKey = NullableFlag(row, "isForeignKey"),
+                    DefaultValueKnown = Flag(row, "defaultValueKnown"),
+                    DefaultExpression = row.TryGetValue("defaultExpression", out object expression) && expression != null
+                        ? Convert.ToString(expression, CultureInfo.InvariantCulture) : null
+                }),
                 CommentNote = Text(payload, "commentNote"),
                 CommentFailed = Flag(payload, "commentFailed"),
                 ColumnFailed = Flag(payload, "columnFailed"),
-                Warnings = payload.TryGetValue("warnings", out object warnings) && warnings is List<object> items
-                    ? items.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture)).ToList()
-                    : new List<string>()
+                Warnings = ReadStrings(payload, "warnings", false)
             };
-            return reply;
         }
 
         /// <summary>按列类型把 JSON 单元格转换成 CLR 值。</summary>
@@ -237,10 +277,7 @@ namespace DB2Sheet.Providers
         /// <returns>可供预览和 Excel 写入的值；空单元格返回 null。</returns>
         public static object ConvertCell(object value, string clrType)
         {
-            if (value == null)
-            {
-                return null;
-            }
+            if (value == null) return null;
 
             string type = clrType ?? "string";
             if (string.Equals(type, "bool", StringComparison.OrdinalIgnoreCase))
@@ -252,28 +289,22 @@ namespace DB2Sheet.Providers
             if (string.Equals(type, "int", StringComparison.OrdinalIgnoreCase))
             {
                 long number = ToInt64(value);
-                if (number >= int.MinValue && number <= int.MaxValue) return (int)number;
-                return number;
+                return number >= int.MinValue && number <= int.MaxValue ? (object)(int)number : number;
             }
 
             if (string.Equals(type, "long", StringComparison.OrdinalIgnoreCase))
-            {
                 return ToInt64(value);
-            }
 
             if (string.Equals(type, "double", StringComparison.OrdinalIgnoreCase))
             {
-                if (value is JdbcNumber number) return double.Parse(number.Text, CultureInfo.InvariantCulture);
                 if (value is double existing) return existing;
                 return double.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             }
 
             if (string.Equals(type, "decimal", StringComparison.OrdinalIgnoreCase))
             {
-                string text = value is JdbcNumber number
-                    ? number.Text
-                    : Convert.ToString(value, CultureInfo.InvariantCulture);
-                return decimal.Parse(text, CultureInfo.InvariantCulture);
+                if (value is decimal existing) return existing;
+                return decimal.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             }
 
             return Convert.ToString(value, CultureInfo.InvariantCulture);
@@ -292,9 +323,13 @@ namespace DB2Sheet.Providers
             return typeof(string);
         }
 
+        private static JavaScriptSerializer CreateSerializer()
+        {
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        }
+
         private static long ToInt64(object value)
         {
-            if (value is JdbcNumber number) return long.Parse(number.Text, CultureInfo.InvariantCulture);
             if (value is int integer) return integer;
             if (value is long whole) return whole;
             return long.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
@@ -304,9 +339,8 @@ namespace DB2Sheet.Providers
         {
             List<object> items = new List<object>();
             if (tables == null) return items;
-            for (int i = 0; i < tables.Count; i++)
+            foreach (JdbcObjectInfo table in tables)
             {
-                JdbcObjectInfo table = tables[i];
                 if (table == null || string.IsNullOrWhiteSpace(table.Name)) continue;
                 items.Add(new Dictionary<string, object>(StringComparer.Ordinal)
                 {
@@ -318,107 +352,54 @@ namespace DB2Sheet.Providers
             return items;
         }
 
-        private static List<JdbcColumnInfo> ReadColumns(Dictionary<string, object> payload)
+        private static List<T> ReadList<T>(Dictionary<string, object> payload, string key, Func<Dictionary<string, object>, T> map)
         {
-            List<object> items = payload.TryGetValue("columns", out object value) ? value as List<object> : null;
-            if (items == null) return new List<JdbcColumnInfo>();
-            List<JdbcColumnInfo> columns = new List<JdbcColumnInfo>();
+            List<T> result = new List<T>();
+            if (!payload.TryGetValue(key, out object value) || !(value is IList items)) return result;
             foreach (object item in items)
             {
-                Dictionary<string, object> column = item as Dictionary<string, object>;
-                if (column == null) continue;
-                columns.Add(new JdbcColumnInfo
-                {
-                    Name = Text(column, "name"),
-                    Type = Text(column, "type"),
-                    Comment = Text(column, "comment"),
-                    Catalog = Text(column, "catalog"),
-                    Schema = Text(column, "schema"),
-                    Table = Text(column, "table"),
-                    SourceColumn = Text(column, "sourceColumn")
-                });
+                if (item is Dictionary<string, object> row) result.Add(map(row));
             }
 
-            return columns;
+            return result;
         }
 
         private static List<object[]> ReadRows(Dictionary<string, object> payload)
         {
-            List<object> items = payload.TryGetValue("rows", out object value) ? value as List<object> : null;
-            if (items == null) return new List<object[]>();
             List<object[]> rows = new List<object[]>();
+            if (!payload.TryGetValue("rows", out object value) || !(value is IList items)) return rows;
             foreach (object item in items)
             {
-                List<object> cells = item as List<object> ?? new List<object>();
-                rows.Add(cells.ToArray());
+                if (item is object[] array)
+                {
+                    rows.Add(array);
+                }
+                else if (item is IList cells)
+                {
+                    object[] copy = new object[cells.Count];
+                    cells.CopyTo(copy, 0);
+                    rows.Add(copy);
+                }
+                else
+                {
+                    rows.Add(new object[0]);
+                }
             }
 
             return rows;
         }
 
-        private static List<string> ReadNames(Dictionary<string, object> payload)
+        private static List<string> ReadStrings(Dictionary<string, object> payload, string key, bool skipBlank)
         {
-            List<object> items = payload.TryGetValue("names", out object value) ? value as List<object> : null;
-            List<string> names = new List<string>();
-            if (items == null) return names;
+            List<string> result = new List<string>();
+            if (!payload.TryGetValue(key, out object value) || !(value is IList items)) return result;
             foreach (object item in items)
             {
-                string name = Convert.ToString(item, CultureInfo.InvariantCulture);
-                if (!string.IsNullOrWhiteSpace(name)) names.Add(name);
+                string text = Convert.ToString(item, CultureInfo.InvariantCulture);
+                if (!skipBlank || !string.IsNullOrWhiteSpace(text)) result.Add(text);
             }
 
-            return names;
-        }
-
-        private static List<JdbcObjectInfo> ReadObjects(Dictionary<string, object> payload)
-        {
-            List<object> items = payload.TryGetValue("objects", out object value) ? value as List<object> : null;
-            List<JdbcObjectInfo> objects = new List<JdbcObjectInfo>();
-            if (items == null) return objects;
-            foreach (object item in items)
-            {
-                Dictionary<string, object> row = item as Dictionary<string, object>;
-                if (row == null) continue;
-                objects.Add(new JdbcObjectInfo
-                {
-                    Schema = Text(row, "schema"),
-                    Name = Text(row, "name"),
-                    Kind = Text(row, "kind"),
-                    Comment = Text(row, "comment"),
-                    SqlName = Text(row, "sqlName"),
-                    SqlNameError = Text(row, "sqlNameError")
-                });
-            }
-
-            return objects;
-        }
-
-        private static List<JdbcFieldInfo> ReadFields(Dictionary<string, object> payload)
-        {
-            List<object> items = payload.TryGetValue("fields", out object value) ? value as List<object> : null;
-            List<JdbcFieldInfo> fields = new List<JdbcFieldInfo>();
-            if (items == null) return fields;
-            foreach (object item in items)
-            {
-                Dictionary<string, object> row = item as Dictionary<string, object>;
-                if (row == null) continue;
-                fields.Add(new JdbcFieldInfo
-                {
-                    Schema = Text(row, "schema"),
-                    Table = Text(row, "table"),
-                    Name = Text(row, "name"),
-                    Comment = Text(row, "comment"),
-                    DataType = Text(row, "dataType"),
-                    IsNullable = NullableFlag(row, "isNullable"),
-                    IsPrimaryKey = NullableFlag(row, "isPrimaryKey"),
-                    IsForeignKey = NullableFlag(row, "isForeignKey"),
-                    DefaultValueKnown = Flag(row, "defaultValueKnown"),
-                    DefaultExpression = row.TryGetValue("defaultExpression", out object expression) && expression != null
-                        ? Convert.ToString(expression, CultureInfo.InvariantCulture) : null
-                });
-            }
-
-            return fields;
+            return result;
         }
 
         /// <summary>读取三态属性，缺失或 JSON null 保持未知。</summary>
