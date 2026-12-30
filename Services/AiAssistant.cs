@@ -103,6 +103,95 @@ namespace DB2Sheet.Services
             return AskAsync(profile, apiKey, modelName, entry, history, systemText, finalUserText, thinkingLevel, callDetails, null, cancellationToken);
         }
 
+        /// <summary>轻量无历史后台调用优先使用 off 档关闭思考；若命中非空 off 参数且被 HTTP 400/422 拒绝，则回退 automatic 重试一次。</summary>
+        /// <param name="profile">选中的模型配置。</param>
+        /// <param name="apiKey">已经解开的密钥。</param>
+        /// <param name="modelName">这次实际调用的型号。</param>
+        /// <param name="entry">审计字段。每次重试会生成新的 OperationId。</param>
+        /// <param name="finalUserText">这一次发给模型的用户消息。</param>
+        /// <param name="callDetails">可选的本机请求详情记录，回退时会更新 ThinkingLevel。</param>
+        /// <param name="cancellationToken">取消令牌。</param>
+        /// <param name="retryRateLimit">为 true 时遇到 HTTP 429 按 <see cref="ProbeRateLimitRetryDelay"/> 退避重试一次。</param>
+        /// <returns>模型回复。</returns>
+        public async Task<AiReply> AskPreferOffAsync(
+            AiModelProfile profile,
+            string apiKey,
+            string modelName,
+            AiAuditEntry entry,
+            string finalUserText,
+            AiSentCall callDetails,
+            CancellationToken cancellationToken = default(CancellationToken),
+            bool retryRateLimit = false)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            string trimmedModel = (modelName ?? string.Empty).Trim();
+            IDictionary<string, object> offParameters = _thinkingMappings.Resolve(
+                profile.Protocol, profile.Endpoint, trimmedModel, AiThinkingLevels.Off);
+            bool hasOffParameters = offParameters != null && offParameters.Count > 0;
+            try
+            {
+                return await AskWithOptionalRateLimitRetryAsync(profile, apiKey, trimmedModel, entry,
+                    finalUserText, AiThinkingLevels.Off, callDetails, retryRateLimit, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                bool canFallback = hasOffParameters
+                    && !cancellationToken.IsCancellationRequested
+                    && !(exception is OperationCanceledException)
+                    && !IsFatalProbeException(exception)
+                    && callDetails != null
+                    && (callDetails.HttpStatus == 400 || callDetails.HttpStatus == 422);
+                if (!canFallback)
+                    throw;
+
+                entry.OperationId = null;
+                return await AskWithOptionalRateLimitRetryAsync(profile, apiKey, trimmedModel, entry,
+                    finalUserText, AiThinkingLevels.Automatic, callDetails, retryRateLimit, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<AiReply> AskWithOptionalRateLimitRetryAsync(
+            AiModelProfile profile,
+            string apiKey,
+            string modelName,
+            AiAuditEntry entry,
+            string finalUserText,
+            string thinkingLevel,
+            AiSentCall callDetails,
+            bool retryRateLimit,
+            CancellationToken cancellationToken)
+        {
+            if (callDetails != null) callDetails.ThinkingLevel = thinkingLevel;
+            int maxAttempts = retryRateLimit ? 2 : 1;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            {
+                if (attempt > 0) entry.OperationId = null;
+                try
+                {
+                    return await AskAsync(profile, apiKey, modelName, entry, null, null,
+                        finalUserText, thinkingLevel, callDetails, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    bool canRetry429 = retryRateLimit
+                        && attempt == 0
+                        && !cancellationToken.IsCancellationRequested
+                        && !(exception is OperationCanceledException)
+                        && !IsFatalProbeException(exception)
+                        && callDetails != null
+                        && callDetails.HttpStatus == 429;
+                    if (!canRetry429)
+                        throw;
+
+                    if (ProbeRateLimitRetryDelay > TimeSpan.Zero)
+                        await Task.Delay(ProbeRateLimitRetryDelay, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            throw new InvalidOperationException("模型请求重试流程异常结束。");
+        }
+
         /// <summary>用当前输入和可选图片附件做一次提问。仅本轮用户消息附带图片，不重传历史轮次图片。</summary>
         /// <param name="profile">选中的模型配置。</param>
         /// <param name="apiKey">已经解开的密钥。</param>
@@ -425,43 +514,23 @@ namespace DB2Sheet.Services
                                 Body = AiPrompt.ProbeText
                             }
                         };
-                        AiSentCall call = null;
-                        bool hasOffParameters;
+                        AiSentCall call = CreateCallSnapshot(profile, check.ModelId, AiThinkingLevels.Off);
+                        AiAuditEntry entry = new AiAuditEntry
+                        {
+                            Action = "model.test",
+                            ModelDisplayName = AiModelCaption.Audit(profile.DisplayName, check.ModelId),
+                            Protocol = profile.Protocol,
+                            Endpoint = AiEndpoints.Describe(profile.Endpoint),
+                            UserText = AiPrompt.ProbeText,
+                            Redaction = "无",
+                            HasTab = false,
+                            Detail = "基础聊天检测，不含业务文本。"
+                        };
                         try
                         {
-                            hasOffParameters = _thinkingMappings.Resolve(
-                                profile.Protocol, profile.Endpoint, check.ModelId, AiThinkingLevels.Off).Count > 0;
-                        }
-                        catch (Exception exception)
-                        {
-                            bool firstFatal;
-                            string reason = RedactErrorText(exception.Message, apiKey);
-                            lock (stateLock)
-                            {
-                                firstFatal = batch.FatalError == null;
-                                if (firstFatal) batch.FatalError = exception;
-                                recordedTurns[index] = new ProbeTurnPair(
-                                    new AiChatTurn
-                                    {
-                                        Role = "user",
-                                        Text = AiPrompt.ProbeText,
-                                        Sent = sent,
-                                        Call = CreateCallSnapshot(profile, check.ModelId, AiThinkingLevels.Off)
-                                    },
-                                    new AiChatTurn { Role = "assistant", Text = "检测中止：" + reason, IsError = true });
-                                if (recordedTurns[index].User.Call != null)
-                                    recordedTurns[index].User.Call.Failure = reason;
-                            }
-                            if (firstFatal) linked.Cancel();
-                            return;
-                        }
-
-                        try
-                        {
-                            ProbeAttemptResult outcome = await ExecuteProbeWithFallbackAsync(
-                                profile, apiKey, check.ModelId, hasOffParameters, linked.Token).ConfigureAwait(false);
-                            call = outcome.Call;
-                            AiReply reply = outcome.Reply;
+                            AiReply reply = await AskPreferOffAsync(
+                                profile, apiKey, check.ModelId, entry, entry.UserText, call, linked.Token, retryRateLimit: true)
+                                .ConfigureAwait(false);
                             check.Status = "passed";
                             check.CheckedUtc = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
                             lock (stateLock)
@@ -480,10 +549,8 @@ namespace DB2Sheet.Services
                                 ReportProbeProgress(progress, batch, check.ModelId, "通过", passed, failed, watch.Elapsed, false);
                             }
                         }
-                        catch (ProbeAttemptException attemptError)
+                        catch (Exception exception)
                         {
-                            call = attemptError.Call;
-                            Exception exception = attemptError.InnerException;
                             if (exception is OperationCanceledException)
                             {
                                 if (!cancellationToken.IsCancellationRequested)
@@ -564,84 +631,6 @@ namespace DB2Sheet.Services
             return batch;
         }
 
-        /// <summary>先按 off 档检测；若命中非空 off 参数且被 HTTP 400/422 拒绝，自动回退 automatic 重试一次。</summary>
-        private async Task<ProbeAttemptResult> ExecuteProbeWithFallbackAsync(
-            AiModelProfile profile, string apiKey, string modelId, bool hasOffParameters, CancellationToken cancellationToken)
-        {
-            try
-            {
-                return await ExecuteProbeAttemptAsync(profile, apiKey, modelId, AiThinkingLevels.Off, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (ProbeAttemptException firstError)
-            {
-                Exception cause = firstError.InnerException;
-                bool canFallback = hasOffParameters
-                    && !cancellationToken.IsCancellationRequested
-                    && !(cause is OperationCanceledException)
-                    && !IsFatalProbeException(cause)
-                    && firstError.Call != null
-                    && (firstError.Call.HttpStatus == 400 || firstError.Call.HttpStatus == 422);
-                if (!canFallback)
-                    throw;
-
-                return await ExecuteProbeAttemptAsync(profile, apiKey, modelId, AiThinkingLevels.Automatic, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-
-        /// <summary>执行单档位探测请求；遇到 HTTP 429 限流时按可控取消短退避重试一次。</summary>
-        private async Task<ProbeAttemptResult> ExecuteProbeAttemptAsync(
-            AiModelProfile profile, string apiKey, string modelId, string thinkingLevel, CancellationToken cancellationToken)
-        {
-            for (int attempt = 0; attempt < 2; attempt++)
-            {
-                AiSentCall call = CreateCallSnapshot(profile, modelId, thinkingLevel);
-                AiAuditEntry entry = new AiAuditEntry
-                {
-                    Action = "model.test",
-                    ModelDisplayName = AiModelCaption.Audit(profile.DisplayName, modelId),
-                    Protocol = profile.Protocol,
-                    Endpoint = AiEndpoints.Describe(profile.Endpoint),
-                    UserText = AiPrompt.ProbeText,
-                    Redaction = "无",
-                    HasTab = false,
-                    Detail = "基础聊天检测，不含业务文本。"
-                };
-                try
-                {
-                    AiReply reply = await AskAsync(profile, apiKey, modelId, entry, null, null, entry.UserText,
-                        thinkingLevel, call, cancellationToken).ConfigureAwait(false);
-                    return new ProbeAttemptResult(call, reply);
-                }
-                catch (Exception exception)
-                {
-                    bool canRetry429 = attempt == 0
-                        && !cancellationToken.IsCancellationRequested
-                        && !(exception is OperationCanceledException)
-                        && !IsFatalProbeException(exception)
-                        && call != null
-                        && call.HttpStatus == 429;
-                    if (!canRetry429)
-                        throw new ProbeAttemptException(call, exception);
-
-                    if (ProbeRateLimitRetryDelay > TimeSpan.Zero)
-                    {
-                        try
-                        {
-                            await Task.Delay(ProbeRateLimitRetryDelay, cancellationToken).ConfigureAwait(false);
-                        }
-                        catch (OperationCanceledException cancelException)
-                        {
-                            throw new ProbeAttemptException(call, cancelException);
-                        }
-                    }
-                }
-            }
-
-            throw new InvalidOperationException("模型检测重试流程异常结束。");
-        }
-
         /// <summary>判断是否为审计、文件系统或权限等必须立即中止整批检测的致命异常。</summary>
         private static bool IsFatalProbeException(Exception exception)
         {
@@ -685,29 +674,6 @@ namespace DB2Sheet.Services
 
             public AiChatTurn User { get; }
             public AiChatTurn Assistant { get; }
-        }
-
-        private sealed class ProbeAttemptResult
-        {
-            public ProbeAttemptResult(AiSentCall call, AiReply reply)
-            {
-                Call = call;
-                Reply = reply;
-            }
-
-            public AiSentCall Call { get; }
-            public AiReply Reply { get; }
-        }
-
-        private sealed class ProbeAttemptException : Exception
-        {
-            public ProbeAttemptException(AiSentCall call, Exception innerException)
-                : base(innerException == null ? string.Empty : innerException.Message, innerException)
-            {
-                Call = call;
-            }
-
-            public AiSentCall Call { get; }
         }
 
         /// <summary>记下一条不含正文以外字段的本地动作。</summary>

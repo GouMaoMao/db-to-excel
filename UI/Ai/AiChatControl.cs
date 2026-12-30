@@ -2444,7 +2444,7 @@ namespace DB2Sheet.UI.Ai
                 if (conversation == null || model.Profile == null) return;
                 sourceKey = "chat.title:" + conversation.Id;
                 prompt = AiPrompt.Title(conversation.Title, AiAssistant.RecentVisible(conversation.Messages, 1500));
-                call = AiAssistant.CreateCallSnapshot(model.Profile, model.ModelId, AiThinkingLevels.Automatic);
+                call = AiAssistant.CreateCallSnapshot(model.Profile, model.ModelId, AiThinkingLevels.Off);
                 sent = new List<AiSentSection>
                 {
                     new AiSentSection
@@ -2466,15 +2466,12 @@ namespace DB2Sheet.UI.Ai
                     HasTab = false,
                     Redaction = "无"
                 };
-                AiReply reply = await _assistant.AskAsync(
+                AiReply reply = await _assistant.AskPreferOffAsync(
                     model.Profile,
                     apiKey,
                     model.ModelId,
                     entry,
-                    null,
-                    null,
                     prompt,
-                    AiThinkingLevels.Automatic,
                     call);
                 string normalized = AiConversationStore.NormalizeGeneratedTitle(reply == null ? null : reply.Text);
                 string recordTitle = "对话重命名：" + (normalized ?? conversation.Title);

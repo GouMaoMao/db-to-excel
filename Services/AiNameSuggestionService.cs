@@ -328,8 +328,8 @@ namespace DB2Sheet.Services
                         Redaction = MergeRedactionNotes(sqlNote, columnNote),
                         Detail = "target=" + context.Kind
                     };
-                    AiReply reply = await assistant.AskAsync(model.Profile, apiKey, model.ModelId, entry, null, null,
-                        prompt, AiThinkingLevels.Off, call, timeout.Token).ConfigureAwait(false);
+                    AiReply reply = await assistant.AskPreferOffAsync(model.Profile, apiKey, model.ModelId, entry,
+                        prompt, call, timeout.Token).ConfigureAwait(false);
                     IReadOnlyList<string> parsed;
                     try
                     {
