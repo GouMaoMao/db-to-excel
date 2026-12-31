@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-05T10:43:22Z",
-  "updated_at": "2026-12-29T03:23:44Z",
+  "updated_at": "2026-12-31T05:00:53Z",
   "files": {
     ".agents/plugins/db2sheet-aoci/mcp_config.json": {
       "role": "index",
@@ -1804,9 +1804,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "2b792e19b2166b1fc7ac86a3911651dbcc1436b8a77e2ddd1eb1d6f50a33a134",
-      "size": 103770,
-      "normalized_sha256": "2b792e19b2166b1fc7ac86a3911651dbcc1436b8a77e2ddd1eb1d6f50a33a134"
+      "sha256": "6265bf29fabd500ac20fdea9fa4508422ca7245ee29d7bda7e07fe30591f6a21",
+      "size": 103346,
+      "normalized_sha256": "6265bf29fabd500ac20fdea9fa4508422ca7245ee29d7bda7e07fe30591f6a21"
     },
     "aoci.meta.txt": {
       "role": "index",
