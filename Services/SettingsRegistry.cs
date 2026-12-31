@@ -101,7 +101,7 @@ namespace DB2Sheet.Services
 
         /// <summary>预览结果达到上限被截断时，是否在后台自动统计完整查询的总行数。</summary>
         public static readonly SettingDefinition<bool> AutoCountTruncatedPreview = Flag(
-            "query.autoCountTruncatedPreview", "截断时自动统计总行数", false, 0, "查询");
+            "query.autoCountTruncatedPreview", "截断时自动统计总行数", true, 0, "查询");
 
         public static readonly SettingDefinition<int> MaxExportRows = Integer(
             "excel.maxExportRows", "导入Excel最大行数", "Excel", 100000, 1, ExcelMaximumDataRows);

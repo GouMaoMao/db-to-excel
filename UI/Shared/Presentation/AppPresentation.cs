@@ -1757,7 +1757,7 @@ namespace DB2Sheet.UI.Shared.Presentation
                 case "query.maxPreviewRows":
                     return "预览最多读取并显示的行数。";
                 case "query.autoCountTruncatedPreview":
-                    return "预览结果被上限截断后，自动在后台查询总行数并显示在状态栏；默认关闭，避免云数仓或远程文件产生额外扫描开销。";
+                    return "预览结果被上限截断后，自动在后台查询总行数并显示在状态栏；默认开启，如需避免云数仓或远程文件产生额外扫描开销，可手动关闭。";
                 case "excel.maxExportRows":
                     return "批量刷新查询的数据行上限，不含标题；预览导入仅使用已有缓存，不另套此上限。";
                 case "batch.mode":
