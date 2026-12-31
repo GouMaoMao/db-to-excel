@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-05T10:43:22Z",
-  "updated_at": "2026-12-31T05:00:53Z",
+  "updated_at": "2026-12-31T05:42:33Z",
   "files": {
     ".agents/plugins/db2sheet-aoci/mcp_config.json": {
       "role": "index",
@@ -171,6 +171,18 @@
       "size": 25820,
       "normalized_sha256": "ee90b3eddd8fdd4abe16eddaebea50ebd4631503aa8c7dbfb47efee23fb9a602"
     },
+    "Excel/ContextMenu/WorksheetContextMenuHost.cs": {
+      "role": "index",
+      "sha256": "bfcf13a3d541d149d8c4bb4e92d11a37d5aaac44277d6096932b3521ed9cb5f4",
+      "size": 16015,
+      "normalized_sha256": "bfcf13a3d541d149d8c4bb4e92d11a37d5aaac44277d6096932b3521ed9cb5f4"
+    },
+    "Excel/ContextMenu/WorksheetContextMenuItem.cs": {
+      "role": "index",
+      "sha256": "d1192bb42cd2e3f119ad769a337b2154e5548d36d784c560034eb80ee8def7fa",
+      "size": 3440,
+      "normalized_sha256": "d1192bb42cd2e3f119ad769a337b2154e5548d36d784c560034eb80ee8def7fa"
+    },
     "Excel/ExcelDrillDownReader.cs": {
       "role": "index",
       "sha256": "b3d32480949b3d26d112c980cc1eec4c17974ffafa2b61b4bd5b1630eea79798",
@@ -209,9 +221,15 @@
     },
     "Excel/WorksheetContextMenuHost.cs": {
       "role": "index",
-      "sha256": "a7aa27296e28bf358fdff1c0f18e1711c5ebae6180f02af8b0f8fe1faeb19594",
-      "size": 11066,
-      "normalized_sha256": "a7aa27296e28bf358fdff1c0f18e1711c5ebae6180f02af8b0f8fe1faeb19594"
+      "sha256": "ba74a6d874c073f9b3a7d7ab76834ff3f40e3c4cba63921c237f9efff4905b9c",
+      "size": 14765,
+      "normalized_sha256": "ba74a6d874c073f9b3a7d7ab76834ff3f40e3c4cba63921c237f9efff4905b9c"
+    },
+    "Excel/WorksheetContextMenuItem.cs": {
+      "role": "index",
+      "sha256": "ec579295d53b6e59ed745ebf29c8286470477c7b5bfca3349001fad69a318e76",
+      "size": 3528,
+      "normalized_sha256": "ec579295d53b6e59ed745ebf29c8286470477c7b5bfca3349001fad69a318e76"
     },
     "Excel/WorksheetWatermarkHelper.cs": {
       "role": "index",
@@ -1334,6 +1352,12 @@
       "size": 335,
       "normalized_sha256": "a4f77197e20ce7295a56a57d15c2c8082110b290db8d70810edb20c92be3a3ef"
     },
+    "ThisAddIn.ContextMenu.cs": {
+      "role": "index",
+      "sha256": "9bed052968c1569cde07f93df4bb9f85c85e38e76e0ee96c406b25f886509466",
+      "size": 4465,
+      "normalized_sha256": "9bed052968c1569cde07f93df4bb9f85c85e38e76e0ee96c406b25f886509466"
+    },
     "ThisAddIn.Designer.cs": {
       "role": "index",
       "sha256": "6df0349193c7213397eca8dfb5780ffd0ea2c3edfdfa16120d7004e23718ecdd",
@@ -1348,9 +1372,9 @@
     },
     "ThisAddIn.cs": {
       "role": "index",
-      "sha256": "555781667c829a736fa538cffe66683352f183191e43e0733315be7af2803431",
-      "size": 30325,
-      "normalized_sha256": "555781667c829a736fa538cffe66683352f183191e43e0733315be7af2803431"
+      "sha256": "d342c0dedaae66c0099eae7609c8cc6f1a4a5044242b13b9a6736fc6beefbd18",
+      "size": 27659,
+      "normalized_sha256": "d342c0dedaae66c0099eae7609c8cc6f1a4a5044242b13b9a6736fc6beefbd18"
     },
     "UI/Ai/AiChatControl.cs": {
       "role": "index",
@@ -1426,9 +1450,9 @@
     },
     "UI/DB2SheetRibbon.cs": {
       "role": "index",
-      "sha256": "2d388101d51358b63314397bb3eefafe5d2eb67430436c0ccce98236e4ac0c44",
-      "size": 16436,
-      "normalized_sha256": "2d388101d51358b63314397bb3eefafe5d2eb67430436c0ccce98236e4ac0c44"
+      "sha256": "1e0180216190a92f37c360ff7f576cee659a4ae98887dce8cc0fa3608910efc0",
+      "size": 11095,
+      "normalized_sha256": "1e0180216190a92f37c360ff7f576cee659a4ae98887dce8cc0fa3608910efc0"
     },
     "UI/Query/QueryEditorForm.Completion.cs": {
       "role": "index",
@@ -1784,6 +1808,12 @@
       "size": 5422,
       "normalized_sha256": "e2afe1006f4bb327851e5081b75ed5fa0aa5dbcac1cc64829db5e513bd7a6dec"
     },
+    "UI/Shared/Presentation/OfficePicture.cs": {
+      "role": "index",
+      "sha256": "89e26e49e347f645a7488335c1e3114de2c22d2f73e042a64de61718c421dbc6",
+      "size": 2158,
+      "normalized_sha256": "89e26e49e347f645a7488335c1e3114de2c22d2f73e042a64de61718c421dbc6"
+    },
     "UI/Shared/Presentation/RoundedShape.cs": {
       "role": "index",
       "sha256": "924440d0047a3a4fc7275cf9112b81f18f1c95e1efa987ed8ca18e72c4e5a31c",
@@ -1804,9 +1834,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "6265bf29fabd500ac20fdea9fa4508422ca7245ee29d7bda7e07fe30591f6a21",
-      "size": 103346,
-      "normalized_sha256": "6265bf29fabd500ac20fdea9fa4508422ca7245ee29d7bda7e07fe30591f6a21"
+      "sha256": "81567f82839698c9b0683eaaf1fa79f380450168041563c08e7ba64d2cb2eb78",
+      "size": 104717,
+      "normalized_sha256": "81567f82839698c9b0683eaaf1fa79f380450168041563c08e7ba64d2cb2eb78"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1935,9 +1965,9 @@
     },
     "docs/specs/ui-common.md": {
       "role": "index",
-      "sha256": "f654b79ce19c636635e509509d2b9e47af8bb67d6db7cf8d7f1f51122f105799",
-      "size": 45574,
-      "normalized_sha256": "f654b79ce19c636635e509509d2b9e47af8bb67d6db7cf8d7f1f51122f105799"
+      "sha256": "32245b18b357cea6033ed4d11cc76489512625180a6426fd26a747da996ac278",
+      "size": 8137,
+      "normalized_sha256": "32245b18b357cea6033ed4d11cc76489512625180a6426fd26a747da996ac278"
     },
     "scripts/config/gitee.local.example": {
       "role": "index",

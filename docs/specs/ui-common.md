@@ -8,6 +8,7 @@
 - **线程与 COM**：控件创建、布局、提示窗与 Excel COM 操作留在宿主 UI 线程；后台仅处理纯数据。COM 仅释放本组件自行取得的引用，不强制分离共享 RCW。
 - **资源所有权**：创建者负责释放自有字体、图像、提示与事件订阅；注入服务和进程级缓存图像（`DatabaseTreeImageCatalog`、`OpeningBannerForm`）只借用，调用方按需获取副本并自行释放。
 - **Ribbon 生命周期**：加载项持有 Ribbon，重复 `OnLoad` 不重复订阅，卸载时先退订通知并清理 COM 引用。
+- **工作表右键菜单**：Excel 与 WPS 统一由 `WorksheetContextMenuHost` 用 `CommandBars` 临时控件维护（`Cell`、`Row`、`List Range Popup` 的全部同名命令栏，Excel 置顶、WPS 置底），不使用 Ribbon XML。菜单项在 `ThisAddIn.ContextMenu.cs` 的 `CreateContextMenuItems` 注册并按顺序显示，新增功能只改该文件；`Key` 须唯一、字母开头且仅含字母数字，用于生成 Tag。每次右键弹出前补齐菜单并刷新启用态，点击异常统一报告，卸载时移除控件；图标设置失败时只显示文字。
 
 ## 外观与共享控件
 

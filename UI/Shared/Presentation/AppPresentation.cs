@@ -1262,9 +1262,6 @@ namespace DB2Sheet.UI.Shared.Presentation
             DrillDownAction + "\r\n"
             + "将当前预览 SQL、标题行与选中数据行（最多 20 行）发送给 AI 生成明细查询 SQL，并在新建查询页打开（不自动执行）。";
 
-        /// <summary>Excel/WPS 工作表右键钻取按钮的简短提示。</summary>
-        public const string DrillDownExcelScreenTip = DrillDownAction;
-
         /// <summary>Excel/WPS 工作表右键钻取按钮的详细提示。</summary>
         public const string DrillDownExcelSuperTip =
             "将当前工作表在 SQL 页中对应的原始 SQL、表头与选中数据行（最多 20 行）发送给 AI 生成明细查询 SQL，并在新建查询页打开（不自动执行）。仅对存在对应 SQL 任务的工作表数据行可用。";

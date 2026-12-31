@@ -46,7 +46,6 @@ namespace DB2Sheet
         private SheetRefreshForm _sheetRefreshForm;
         private DB2SheetRibbon _ribbon;
         private AddInWarmupCoordinator _warmup;
-        private WorksheetContextMenuHost _contextMenuHost;
         private bool _queryEditorOpenedOnce;
         private bool _sheetRefreshOpenedOnce;
         private bool _settingsOpenedOnce;
@@ -56,13 +55,7 @@ namespace DB2Sheet
         private void ThisAddIn_Startup(object sender, System.EventArgs e)
         {
             ReleaseUpdateMonitor.Start(null);
-            _contextMenuHost = new WorksheetContextMenuHost();
-            _contextMenuHost.Attach(
-                Application,
-                CanDrillDownActiveSheet,
-                DrillDownFromActiveSheet,
-                () => _ribbon?.InvalidateDrillDownMenus(),
-                ReportUiError);
+            AttachContextMenu();
             _warmup = new AddInWarmupCoordinator(WarmUpOnIdle);
             _warmup.Start();
         }
@@ -72,8 +65,7 @@ namespace DB2Sheet
         {
             _warmup?.Dispose();
             _warmup = null;
-            _contextMenuHost?.Dispose();
-            _contextMenuHost = null;
+            DisposeContextMenu();
             _ribbon?.Dispose();
             _ribbon = null;
             if (_queryEditorForm != null)
@@ -112,10 +104,7 @@ namespace DB2Sheet
                 OpenSheetRefresh,
                 OpenSettings,
                 OpenAbout,
-                ReportUiError,
-                CanDrillDownActiveSheet,
-                DrillDownFromActiveSheet,
-                !WorksheetContextMenuHost.IsWpsHost());
+                ReportUiError);
             return _ribbon;
         }
 
@@ -201,48 +190,6 @@ namespace DB2Sheet
             jdbcBridge = new JdbcBridgeHost(logger, paths.RootDirectory);
             providers.Register(new JdbcProvider(jdbcBridge, jdbcEnvironment, logger));
             return providers;
-        }
-
-        /// <summary>轻量检测当前活动工作表是否在 SQL 工作表中存在对应非空任务，供右键菜单动态禁用/启用。</summary>
-        /// <returns>存在可用任务时返回 true；异常时记诊断日志并返回 false，避免打断右键弹出。</returns>
-        private bool CanDrillDownActiveSheet()
-        {
-            try
-            {
-                ExcelInterop.Workbook workbook = Application.ActiveWorkbook;
-                if (workbook == null) return false;
-                ExcelInterop.Worksheet sheet = workbook.ActiveSheet as ExcelInterop.Worksheet;
-                if (sheet == null) return false;
-                return ExcelDrillDownReader.HasMatchingSqlTask(workbook, sheet);
-            }
-            catch (Exception exception)
-            {
-                _logger?.Write(LogSeverity.Warning, "检测工作表钻取可用状态失败。", exception: exception);
-                return false;
-            }
-        }
-
-        /// <summary>从 Excel/WPS 活动工作表右键菜单发起「钻取明细(生成查询SQL)」。</summary>
-        private void DrillDownFromActiveSheet()
-        {
-            ExecuteUiAction(() =>
-            {
-                ExcelInterop.Workbook workbook = RequireActiveWorkbook();
-                ExcelInterop.Worksheet sheet = workbook.ActiveSheet as ExcelInterop.Worksheet;
-                ExcelInterop.Range selection = Application.Selection as ExcelInterop.Range;
-                DrillDownContext context;
-                string errorMessage;
-                if (!ExcelDrillDownReader.TryBuildContext(workbook, sheet, selection, out context, out errorMessage))
-                {
-                    MessageDialog.Warn(null, errorMessage ?? "无法读取当前工作表钻取数据。", AppPresentation.DrillDownAction);
-                    return;
-                }
-
-                if (!EnsureConnectionProfile(AppPresentation.DrillDownAction)) return;
-                OpenQueryEditor();
-                if (_queryEditorForm == null || _queryEditorForm.IsDisposed) return;
-                _queryEditorForm.StartDrillDown(context);
-            });
         }
 
         /// <summary>打开或激活 SQL 编辑单实例窗体。</summary>

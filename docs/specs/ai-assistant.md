@@ -24,7 +24,7 @@
 
 ## 钻取明细
 
-- **双入口**：「结果预览」右键菜单，以及 Excel/WPS 工作表右键 `db-to-excel -> 钻取明细(生成查询SQL)`（Excel 使用 Ribbon `<contextMenus>`，WPS 使用 `CommandBars` 并在卸载时清理，按 `SQL` 工作表动态校验可用性）。
+- **双入口**：「结果预览」右键菜单，以及 Excel/WPS 工作表右键 `db-to-excel -> 钻取明细(生成查询SQL)`（菜单机制见 [ui-common](ui-common.md)，按 `SQL` 工作表动态校验可用性）。
 - **数据策略与生成**：发送所选可见行对应的完整整行（最多 20 行、16KB），同时标注点选/框选列（`FullRow` 或 `PartialColumns`）。自动展开 AI 栏并新建独立对话（不附带 Skill），按 `drilldown.send` 审计；首次返回 SQL 代码块时自动新建未保存的 `钻取明细_<来源名>` 查询页签，不自动执行。
 
 ## 命名建议

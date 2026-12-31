@@ -212,6 +212,9 @@
     <Compile Include="ThisAddIn.cs">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="ThisAddIn.ContextMenu.cs">
+      <DependentUpon>ThisAddIn.cs</DependentUpon>
+    </Compile>
     <None Include="ThisAddIn.Designer.xml">
       <DependentUpon>ThisAddIn.cs</DependentUpon>
     </None>
@@ -230,6 +233,7 @@
     </Compile>
     <Compile Include="UI\Shared\Forms\FormSizeMemory.cs" />
     <Compile Include="UI\Shared\Presentation\AppPresentation.cs" />
+    <Compile Include="UI\Shared\Presentation\OfficePicture.cs" />
     <Compile Include="UI\Shared\Controls\AddItemList.cs" />
     <Compile Include="UI\Shared\Controls\ActionButton.cs">
       <SubType>Component</SubType>

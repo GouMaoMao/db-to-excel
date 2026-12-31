@@ -21,21 +21,11 @@ namespace DB2Sheet.UI
         private readonly Dictionary<string, stdole.IPictureDisp> _pictures =
             new Dictionary<string, stdole.IPictureDisp>(StringComparer.Ordinal);
 
-        private static readonly string[] DrillDownButtonIds =
-        {
-            "DB2SheetCellDrillDownButton",
-            "DB2SheetRowDrillDownButton",
-            "DB2SheetListRangeDrillDownButton"
-        };
-
         private readonly Action _openQueryEditor;
         private readonly Action _openSheetRefresh;
         private readonly Action _openSettings;
         private readonly Action _openAbout;
         private readonly Action<Exception> _reportError;
-        private readonly Func<bool> _canDrillDownActiveSheet;
-        private readonly Action _drillDownActiveSheet;
-        private readonly bool _includeContextMenus;
         private OfficeCore.IRibbonUI _ribbon;
         private bool _subscribed; // 订阅远端版本变化
         private bool _disposed;
@@ -46,36 +36,26 @@ namespace DB2Sheet.UI
         /// <param name="openSettings">打开设置窗体的操作。</param>
         /// <param name="openAbout">定位设置中心关于页的操作。</param>
         /// <param name="reportError">在 UI 线程显示通知及首次刷新失败，不触发服务初始化。</param>
-        /// <param name="canDrillDownActiveSheet">判断当前活动工作表是否可钻取明细的回调。</param>
-        /// <param name="drillDownActiveSheet">工作表右键点击「钻取明细(生成查询SQL)」时的回调。</param>
-        /// <param name="includeContextMenus">是否在 Ribbon XML 中挂载 Excel 工作表右键菜单（WPS 改由 CommandBars 维护时传 false）。</param>
         public DB2SheetRibbon(
             Action openQueryEditor,
             Action openSheetRefresh,
             Action openSettings,
             Action openAbout,
-            Action<Exception> reportError,
-            Func<bool> canDrillDownActiveSheet = null,
-            Action drillDownActiveSheet = null,
-            bool includeContextMenus = true)
+            Action<Exception> reportError)
         {
             _openQueryEditor = openQueryEditor ?? throw new ArgumentNullException(nameof(openQueryEditor));
             _openSheetRefresh = openSheetRefresh ?? throw new ArgumentNullException(nameof(openSheetRefresh));
             _openSettings = openSettings ?? throw new ArgumentNullException(nameof(openSettings));
             _openAbout = openAbout ?? throw new ArgumentNullException(nameof(openAbout));
             _reportError = reportError ?? throw new ArgumentNullException(nameof(reportError));
-            _canDrillDownActiveSheet = canDrillDownActiveSheet;
-            _drillDownActiveSheet = drillDownActiveSheet;
-            _includeContextMenus = includeContextMenus;
         }
 
         /// <summary>返回 Excel 请求的自定义 Ribbon XML。</summary>
         /// <param name="ribbonId">Office 提供的 Ribbon 标识；当前实现无需区分。</param>
-        /// <returns>包含查询、刷新、设置按钮及可选工作表右键菜单的 XML。</returns>
+        /// <returns>包含查询、刷新、设置按钮的 XML。工作表右键菜单不经 Ribbon，由 <c>WorksheetContextMenuHost</c> 维护。</returns>
         /// <remarks>Office 宿主通过 <c>IRibbonExtensibility</c> 接口调用此方法；它不是由本类中的 C# 代码直接调用。</remarks>
         public string GetCustomUI(string ribbonId)
         {
-            string contextMenusXml = _includeContextMenus ? BuildContextMenusXml() : string.Empty;
             return string.Format(@"<?xml version=""1.0"" encoding=""UTF-8""?>
 <customUI xmlns=""http://schemas.microsoft.com/office/2009/07/customui"" onLoad=""OnLoad"">
   <ribbon>
@@ -92,40 +72,13 @@ namespace DB2Sheet.UI
       </tab>
     </tabs>
   </ribbon>
-{6}</customUI>",
+</customUI>",
                 SecurityElement.Escape(AppPresentation.DisplayName),
                 SecurityElement.Escape(AppPresentation.AboutScreenTipTitle),
                 SecurityElement.Escape(AppPresentation.AboutScreenTipBody),
                 SecurityElement.Escape(AppPresentation.SettingsButtonText),
                 SecurityElement.Escape(AppPresentation.SettingsButtonTip),
-                SecurityElement.Escape(AppPresentation.SqlEditorTitle),
-                contextMenusXml);
-        }
-
-        private static string BuildContextMenusXml()
-        {
-            string menuLabel = SecurityElement.Escape(AppPresentation.DisplayName);
-            string actionLabel = SecurityElement.Escape(AppPresentation.DrillDownAction);
-            string screenTip = SecurityElement.Escape(AppPresentation.DrillDownExcelScreenTip);
-            string superTip = SecurityElement.Escape(AppPresentation.DrillDownExcelSuperTip);
-            return string.Format(@"  <contextMenus>
-    <contextMenu idMso=""ContextMenuCell"">
-      <menu id=""DB2SheetCellMenu"" label=""{0}"" getImage=""GetImage"" insertBeforeMso=""Cut"">
-        <button id=""DB2SheetCellDrillDownButton"" label=""{1}"" getImage=""GetImage"" getEnabled=""GetDrillDownEnabled"" onAction=""DrillDownActiveSheet"" screentip=""{2}"" supertip=""{3}"" />
-      </menu>
-    </contextMenu>
-    <contextMenu idMso=""ContextMenuRow"">
-      <menu id=""DB2SheetRowMenu"" label=""{0}"" getImage=""GetImage"" insertBeforeMso=""Cut"">
-        <button id=""DB2SheetRowDrillDownButton"" label=""{1}"" getImage=""GetImage"" getEnabled=""GetDrillDownEnabled"" onAction=""DrillDownActiveSheet"" screentip=""{2}"" supertip=""{3}"" />
-      </menu>
-    </contextMenu>
-    <contextMenu idMso=""ContextMenuListRange"">
-      <menu id=""DB2SheetListRangeMenu"" label=""{0}"" getImage=""GetImage"" insertBeforeMso=""Cut"">
-        <button id=""DB2SheetListRangeDrillDownButton"" label=""{1}"" getImage=""GetImage"" getEnabled=""GetDrillDownEnabled"" onAction=""DrillDownActiveSheet"" screentip=""{2}"" supertip=""{3}"" />
-      </menu>
-    </contextMenu>
-  </contextMenus>
-", menuLabel, actionLabel, screenTip, superTip);
+                SecurityElement.Escape(AppPresentation.SqlEditorTitle));
         }
 
         /// <summary>接收 Office 创建的 Ribbon UI 对象，并开始检查是否有新版本。</summary>
@@ -186,33 +139,8 @@ namespace DB2Sheet.UI
             _openSettings();
         }
 
-        /// <summary>返回 Excel 工作表右键菜单中「钻取明细(生成查询SQL)」的启用状态。</summary>
-        /// <param name="control">触发回调的右键菜单按钮控件。</param>
-        /// <returns>当前工作表存在对应非空 SQL 任务时为 true。</returns>
-        public bool GetDrillDownEnabled(OfficeCore.IRibbonControl control)
-        {
-            return _canDrillDownActiveSheet != null && _canDrillDownActiveSheet();
-        }
-
-        /// <summary>处理 Excel 工作表右键菜单中「钻取明细(生成查询SQL)」按钮点击。</summary>
-        /// <param name="control">触发回调的右键菜单按钮控件。</param>
-        public void DrillDownActiveSheet(OfficeCore.IRibbonControl control)
-        {
-            _drillDownActiveSheet?.Invoke();
-        }
-
-        /// <summary>通知 Excel 刷新工作表右键菜单中钻取明细按钮的启用状态。</summary>
-        [ComVisible(false)]
-        public void InvalidateDrillDownMenus()
-        {
-            OfficeCore.IRibbonUI ribbon = _ribbon;
-            if (_disposed || ribbon == null || !_includeContextMenus) return;
-            foreach (string id in DrillDownButtonIds)
-                ribbon.InvalidateControl(id);
-        }
-
         /// <summary>按控件 ID 返回嵌入图标。由 Office 在绘制 Ribbon 时于 UI 线程调用。</summary>
-        /// <param name="control">正在绘制的按钮或菜单。未知 ID 不显示图标。</param>
+        /// <param name="control">正在绘制的功能区按钮。未知 ID 不显示图标。</param>
         /// <returns>缓存的 OLE 图片。同一文件和尺寸只解码一次，由本对象持有到加载项卸载。</returns>
         /// <exception cref="InvalidOperationException">约定的嵌入图片缺失、无法读取，或无法交给 Office。</exception>
         /// <remarks>由 Ribbon XML 的 <c>getImage="GetImage"</c> 声明触发；不是由本类中的 C# 代码直接调用。</remarks>
@@ -236,16 +164,6 @@ namespace DB2Sheet.UI
                 case "DB2SheetVersionLabel":
                     fileName = "icon_info.png";
                     break;
-                case "DB2SheetCellMenu":
-                case "DB2SheetRowMenu":
-                case "DB2SheetListRangeMenu":
-                    fileName = "rocket.ico";
-                    break;
-                case "DB2SheetCellDrillDownButton":
-                case "DB2SheetRowDrillDownButton":
-                case "DB2SheetListRangeDrillDownButton":
-                    fileName = "icon_drill.png";
-                    break;
                 default:
                     return null;
             }
@@ -256,7 +174,7 @@ namespace DB2Sheet.UI
                 return picture;
 
             using (Bitmap image = (Bitmap)DatabaseTreeImageCatalog.LoadActionIcon(fileName, size))
-                picture = RibbonPicture.FromBitmap(image);
+                picture = OfficePicture.FromBitmap(image);
 
             _pictures.Add(cacheKey, picture);
             return picture;
@@ -293,21 +211,6 @@ namespace DB2Sheet.UI
             catch (Exception exception)
             {
                 _reportError(exception);
-            }
-        }
-
-        /// <summary>通过 WinForms 的 ActiveX 图片转换接口创建 Office 使用的 OLE 图片。</summary>
-        private sealed class RibbonPicture : System.Windows.Forms.AxHost
-        {
-            // 仅借用 AxHost 的静态转换方法，不创建 ActiveX 控件。
-            private RibbonPicture() : base(string.Empty) { }
-
-            /// <summary>从位图创建 OLE 图片。调用方可随即释放源图。</summary>
-            /// <param name="bitmap">要转换的源图。</param>
-            /// <returns>功能区可直接绘制的图片。</returns>
-            public static stdole.IPictureDisp FromBitmap(Bitmap bitmap)
-            {
-                return (stdole.IPictureDisp)GetIPictureDispFromPicture(bitmap);
             }
         }
     }
