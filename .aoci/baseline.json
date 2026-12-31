@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-05T10:43:22Z",
-  "updated_at": "2026-12-31T05:42:33Z",
+  "updated_at": "2026-12-31T06:16:36Z",
   "files": {
     ".agents/plugins/db2sheet-aoci/mcp_config.json": {
       "role": "index",
@@ -155,9 +155,9 @@
     },
     "DB2Sheet.csproj": {
       "role": "index",
-      "sha256": "0bcb353f9cbe38354367cda0da00fe7e426077ffb07e14b787229ffda1dabb4a",
-      "size": 29899,
-      "normalized_sha256": "2f8e2b5f93e862829d45fa3a0a3900932819089cd56205ca95ab41ee80dd3c63"
+      "sha256": "38b9d4bcd210aa1aa84fc0f45d74c1a5b521399ae050f97512adecb048be4f56",
+      "size": 30249,
+      "normalized_sha256": "87f312cdb4f7ef6344a4a7a8e1fc2fbffb9aaa11c3aa085f727351fdea546a14"
     },
     "DB2Sheet.slnx": {
       "role": "index",
@@ -167,9 +167,9 @@
     },
     "Excel/BatchRefreshAudit.cs": {
       "role": "index",
-      "sha256": "ee90b3eddd8fdd4abe16eddaebea50ebd4631503aa8c7dbfb47efee23fb9a602",
-      "size": 25820,
-      "normalized_sha256": "ee90b3eddd8fdd4abe16eddaebea50ebd4631503aa8c7dbfb47efee23fb9a602"
+      "sha256": "aa08652288c38cdddeeb47d435f8c591ec983a2a904fbb44fe6d2a839af29291",
+      "size": 25010,
+      "normalized_sha256": "aa08652288c38cdddeeb47d435f8c591ec983a2a904fbb44fe6d2a839af29291"
     },
     "Excel/ContextMenu/WorksheetContextMenuHost.cs": {
       "role": "index",
@@ -183,11 +183,17 @@
       "size": 3440,
       "normalized_sha256": "d1192bb42cd2e3f119ad769a337b2154e5548d36d784c560034eb80ee8def7fa"
     },
+    "Excel/ExcelComHelper.cs": {
+      "role": "index",
+      "sha256": "8343e06bf08aae27bd9cef0e741430309fd56e771b7dc329dba859f8c3453744",
+      "size": 4131,
+      "normalized_sha256": "8343e06bf08aae27bd9cef0e741430309fd56e771b7dc329dba859f8c3453744"
+    },
     "Excel/ExcelDrillDownReader.cs": {
       "role": "index",
-      "sha256": "b3d32480949b3d26d112c980cc1eec4c17974ffafa2b61b4bd5b1630eea79798",
-      "size": 29107,
-      "normalized_sha256": "b3d32480949b3d26d112c980cc1eec4c17974ffafa2b61b4bd5b1630eea79798"
+      "sha256": "d66b78081343985a632aeebff13c576f1dd34b9d084c7fdc09d722f0d8576068",
+      "size": 27893,
+      "normalized_sha256": "d66b78081343985a632aeebff13c576f1dd34b9d084c7fdc09d722f0d8576068"
     },
     "Excel/ExcelResultWriter.cs": {
       "role": "index",
@@ -197,9 +203,9 @@
     },
     "Excel/SqlSheetFormatter.cs": {
       "role": "index",
-      "sha256": "2d8f9bec9717bae4f080f95b82dd02dd3e96c2c299963e1bbb75737d186e4307",
-      "size": 31331,
-      "normalized_sha256": "2d8f9bec9717bae4f080f95b82dd02dd3e96c2c299963e1bbb75737d186e4307"
+      "sha256": "8c1171eb8e43b83b17230f595644a550346df5fda859c86e2d9bc59dc6fa8d48",
+      "size": 31080,
+      "normalized_sha256": "8c1171eb8e43b83b17230f595644a550346df5fda859c86e2d9bc59dc6fa8d48"
     },
     "Excel/SqlSheetHeader.cs": {
       "role": "index",
@@ -215,9 +221,9 @@
     },
     "Excel/SqlSheetTaskReader.cs": {
       "role": "index",
-      "sha256": "b8e143be53bada1bb7444168db8af1ee27774864aa97369a86a3609d8d48fb61",
-      "size": 17459,
-      "normalized_sha256": "b8e143be53bada1bb7444168db8af1ee27774864aa97369a86a3609d8d48fb61"
+      "sha256": "553eddaa0f948891b999aa112309a8e73365974bfe60eef220ace7b7edb6595c",
+      "size": 17057,
+      "normalized_sha256": "553eddaa0f948891b999aa112309a8e73365974bfe60eef220ace7b7edb6595c"
     },
     "Excel/WorksheetContextMenuHost.cs": {
       "role": "index",
@@ -239,9 +245,9 @@
     },
     "Infrastructure/ApplicationPaths.cs": {
       "role": "index",
-      "sha256": "0717c7e8f38d9c4ff2bbacd3aa16873b76893b21e04eedb707a62cb8f444cb36",
-      "size": 3368,
-      "normalized_sha256": "0717c7e8f38d9c4ff2bbacd3aa16873b76893b21e04eedb707a62cb8f444cb36"
+      "sha256": "1d010ea9e625eca4a98bb3f96bb8397cb184eaaeb697d9996a241fa59817c154",
+      "size": 3609,
+      "normalized_sha256": "1d010ea9e625eca4a98bb3f96bb8397cb184eaaeb697d9996a241fa59817c154"
     },
     "Infrastructure/AtomicFile.cs": {
       "role": "index",
@@ -292,9 +298,9 @@
     },
     "Models/AiModels.cs": {
       "role": "index",
-      "sha256": "465f97c130d08fc68a230a9fcf8d93f52e5e4c1c8471abe7ed6842564ca81a01",
-      "size": 30763,
-      "normalized_sha256": "465f97c130d08fc68a230a9fcf8d93f52e5e4c1c8471abe7ed6842564ca81a01"
+      "sha256": "2cec20c6087a09b1d052c10009f3a3f2be4f85bc476aa654cf9e54d10a25879e",
+      "size": 32691,
+      "normalized_sha256": "2cec20c6087a09b1d052c10009f3a3f2be4f85bc476aa654cf9e54d10a25879e"
     },
     "Models/ConnectionModels.cs": {
       "role": "index",
@@ -418,9 +424,9 @@
     },
     "Properties/AssemblyInfo.cs": {
       "role": "index",
-      "sha256": "bca4eb69480f664c4cd8b3f50b160dd611d26cb95ffb7ce2c35cdca67ca03c44",
+      "sha256": "1fc8d8727fa5b5c1d13f0a8b7388c3c124cf9edc42e569aee807bc59b403f9b6",
       "size": 1233,
-      "normalized_sha256": "12aab2b480058856b8d28c961937c55c3526d8ebabcfed75b5470b67497b2994"
+      "normalized_sha256": "674694a1b91dd773abdf040ed0e7bbcec0bf446f3b4337c851cfe831c3e4d89b"
     },
     "Providers/CommentDiagnostics.cs": {
       "role": "index",
@@ -436,15 +442,15 @@
     },
     "Providers/DatabaseProviderBase.cs": {
       "role": "index",
-      "sha256": "241502f504080affec9e4b0cb19d178bd12d476cbedf3e060d50be01f61bdd3d",
-      "size": 30682,
-      "normalized_sha256": "241502f504080affec9e4b0cb19d178bd12d476cbedf3e060d50be01f61bdd3d"
+      "sha256": "6b9a5bf0b1c7aaf15be23ed1f562947820044b7ce7d5ee991cea63c72bcea152",
+      "size": 34034,
+      "normalized_sha256": "6b9a5bf0b1c7aaf15be23ed1f562947820044b7ce7d5ee991cea63c72bcea152"
     },
     "Providers/DatabaseResultStream.cs": {
       "role": "index",
-      "sha256": "6db4476f7e0047731730673f15e1699359d93fcffb5ab8a6d49e9eb4bc9e2253",
-      "size": 9598,
-      "normalized_sha256": "0cfbfa42cba63254570c6cc8b25887518544ae451b5f868c02170500ac466bb7"
+      "sha256": "a67183d870edaf0c4d2d6b67d4ea985f8d98933d72c688a9078e2e12c9a754c4",
+      "size": 4862,
+      "normalized_sha256": "a67183d870edaf0c4d2d6b67d4ea985f8d98933d72c688a9078e2e12c9a754c4"
     },
     "Providers/DatabaseStructureReader.cs": {
       "role": "index",
@@ -454,15 +460,15 @@
     },
     "Providers/DuckDbProvider.cs": {
       "role": "index",
-      "sha256": "76f1f71b59f076541fe885f0cb71a5886a0116ee33bd76727b913a547cd974f7",
-      "size": 18418,
-      "normalized_sha256": "48f747ba8846357b13d79a46f3fd82648c326e0b40da590d165a5c8b303ff8e4"
+      "sha256": "942f739bca67f359b1b6107561494e8b014e77f82f43d14a41b59fd28a679df6",
+      "size": 24450,
+      "normalized_sha256": "942f739bca67f359b1b6107561494e8b014e77f82f43d14a41b59fd28a679df6"
     },
     "Providers/JavaRuntimeProbe.cs": {
       "role": "index",
-      "sha256": "5e7aa4ca43c8ea3fb37117f77c45f1121376cc5b64411c08f78a2eaa27134cdc",
-      "size": 50379,
-      "normalized_sha256": "6d82f95ffb8fd01cd7ccb526b40e2804a29553c611b433cc24cd819952ee4003"
+      "sha256": "7aaad7c892dc31a98ba57e315899b9731f36b0e9e27959ff1da9a366d05179ef",
+      "size": 14806,
+      "normalized_sha256": "86c2ae4ebf0a7b009165d24197a1e8b9fca6e1971fc64a3e3c3d06a7e22f2359"
     },
     "Providers/JdbcBridgeHost.cs": {
       "role": "index",
@@ -490,9 +496,9 @@
     },
     "Providers/JdbcProtocol.cs": {
       "role": "index",
-      "sha256": "031b85b61a5f9f26bf9379364f2edbdd94b751bf99a663fa22754f0b4be0f2c3",
-      "size": 20149,
-      "normalized_sha256": "031b85b61a5f9f26bf9379364f2edbdd94b751bf99a663fa22754f0b4be0f2c3"
+      "sha256": "14149ea72c17b23296dddc6f97d733b392014f55dbe80fe05ddd9500d2fc8afd",
+      "size": 19070,
+      "normalized_sha256": "14149ea72c17b23296dddc6f97d733b392014f55dbe80fe05ddd9500d2fc8afd"
     },
     "Providers/JdbcProvider.cs": {
       "role": "index",
@@ -502,9 +508,9 @@
     },
     "Providers/JdbcResultStream.cs": {
       "role": "index",
-      "sha256": "361c6fdf6f3d0a7a0c78ae57bc041f1f1ec2c066c5ca07c05733d56915f897c2",
-      "size": 12191,
-      "normalized_sha256": "7a0260dd8f01b0b72ad91027fc0301e3cf0dfb8f157d193a6104c63c1448557d"
+      "sha256": "0fb1a30da03410c39d154a3d5af5fec12014d76d4b12f15d86baf4e123b2b9e4",
+      "size": 7391,
+      "normalized_sha256": "3425cda08ca5baa89816c53b9ba3f96c07858871fb7c09ca9379a9eec73e942a"
     },
     "Providers/MySqlProvider.cs": {
       "role": "index",
@@ -517,6 +523,12 @@
       "sha256": "8a55f5db32a916d8ba876e03ea97de26ba49f10dbdf38c11ceaeb19370010f6b",
       "size": 19658,
       "normalized_sha256": "9aee04befb4d2759e9a562bdd9ed2fdc980cc618582a8f0eecf1cf2048940cd8"
+    },
+    "Providers/ResultStreamBase.cs": {
+      "role": "index",
+      "sha256": "dab40dc53442e9b321f15fcbf416ef62ef41895ffd16975497c1a2dff83a7abd",
+      "size": 6320,
+      "normalized_sha256": "dab40dc53442e9b321f15fcbf416ef62ef41895ffd16975497c1a2dff83a7abd"
     },
     "Providers/SqlServerProvider.cs": {
       "role": "index",
@@ -532,9 +544,9 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "6af354b8b34815a9ce81ef43e294ce5d7099c1db5e1598eeafe00620591c6c16",
-      "size": 6612,
-      "normalized_sha256": "6af354b8b34815a9ce81ef43e294ce5d7099c1db5e1598eeafe00620591c6c16"
+      "sha256": "7321c7983636d774d92721d3c5ad19fe9398deab874aaede12bb3b2b4d378fc8",
+      "size": 10530,
+      "normalized_sha256": "7321c7983636d774d92721d3c5ad19fe9398deab874aaede12bb3b2b4d378fc8"
     },
     "Resources/DB_DuckDB.png": {
       "role": "index",
@@ -1054,15 +1066,15 @@
     },
     "Services/AddInWarmupCoordinator.cs": {
       "role": "index",
-      "sha256": "524f8c09a1976cd9890b46c87f66672ddcf0f2462703bac6b3cdd912d1204dea",
-      "size": 4109,
-      "normalized_sha256": "524f8c09a1976cd9890b46c87f66672ddcf0f2462703bac6b3cdd912d1204dea"
+      "sha256": "0b767921be5c9aad513dd556e49581732740f8bbea87a7b3257b71afe3dfff48",
+      "size": 5918,
+      "normalized_sha256": "0b767921be5c9aad513dd556e49581732740f8bbea87a7b3257b71afe3dfff48"
     },
     "Services/AiAssistant.cs": {
       "role": "index",
-      "sha256": "f8abfdfa39d4f4cd21dfef98f08790eda9b16a73e8937715fb02e00385b1e434",
-      "size": 48862,
-      "normalized_sha256": "f8abfdfa39d4f4cd21dfef98f08790eda9b16a73e8937715fb02e00385b1e434"
+      "sha256": "d640e5a518e7ed28374abcec94c8618f72ed0f3b1649f52aa7a5f3f388ef716d",
+      "size": 50834,
+      "normalized_sha256": "d640e5a518e7ed28374abcec94c8618f72ed0f3b1649f52aa7a5f3f388ef716d"
     },
     "Services/AiAuditLog.cs": {
       "role": "index",
@@ -1072,27 +1084,33 @@
     },
     "Services/AiChatClient.cs": {
       "role": "index",
-      "sha256": "7446bdce818165d82432c9574ffd92cbbf7b48c9ee0b19ca73d7ed1df8b54549",
-      "size": 45244,
-      "normalized_sha256": "7446bdce818165d82432c9574ffd92cbbf7b48c9ee0b19ca73d7ed1df8b54549"
+      "sha256": "916778464a90f4ca862d262668983d29b4094837262e2bacc988f04118248e57",
+      "size": 50040,
+      "normalized_sha256": "916778464a90f4ca862d262668983d29b4094837262e2bacc988f04118248e57"
     },
     "Services/AiDrillDownService.cs": {
       "role": "index",
-      "sha256": "c87b084d3e7dcb76eae5a040da207626bc440872cbb24382a53c9ec986fdc0df",
-      "size": 14463,
-      "normalized_sha256": "c87b084d3e7dcb76eae5a040da207626bc440872cbb24382a53c9ec986fdc0df"
+      "sha256": "570b4ffc12abd94141746a26634e1a1826246eb0c25f639efca951e4c31c17cf",
+      "size": 13986,
+      "normalized_sha256": "570b4ffc12abd94141746a26634e1a1826246eb0c25f639efca951e4c31c17cf"
     },
     "Services/AiHttpSnapshot.cs": {
       "role": "index",
-      "sha256": "cc36fee17835fd06726ec9beaac632288991209dc89c92fc4125be465def04b0",
-      "size": 5985,
-      "normalized_sha256": "cc36fee17835fd06726ec9beaac632288991209dc89c92fc4125be465def04b0"
+      "sha256": "7a9f9b760fbcf655ac9438033a34228963cc1836159d125a5103c0aaa3850271",
+      "size": 6935,
+      "normalized_sha256": "7a9f9b760fbcf655ac9438033a34228963cc1836159d125a5103c0aaa3850271"
+    },
+    "Services/AiImageHelper.cs": {
+      "role": "index",
+      "sha256": "ed16e8c6f0b53821bb44278e29b7654f684e5449524c1a8aaa2ccff252616fe6",
+      "size": 9958,
+      "normalized_sha256": "ed16e8c6f0b53821bb44278e29b7654f684e5449524c1a8aaa2ccff252616fe6"
     },
     "Services/AiNameSuggestionService.cs": {
       "role": "index",
-      "sha256": "2edcee85f09a126408872a99dcecac452310b234e9b30c016c3e9eeaf7f57ac8",
-      "size": 23792,
-      "normalized_sha256": "2edcee85f09a126408872a99dcecac452310b234e9b30c016c3e9eeaf7f57ac8"
+      "sha256": "2e5e9301957e33a109813dc67deff065751a8d4147d6d86b57eed0b6613a9326",
+      "size": 23767,
+      "normalized_sha256": "2e5e9301957e33a109813dc67deff065751a8d4147d6d86b57eed0b6613a9326"
     },
     "Services/AiPrompt.cs": {
       "role": "index",
@@ -1120,9 +1138,9 @@
     },
     "Services/AiTranscriptHtml.cs": {
       "role": "index",
-      "sha256": "ecdbac42e265290894f283886cf9f34c2f6086cf10f0e93a6e56e541157abe1b",
-      "size": 29517,
-      "normalized_sha256": "ecdbac42e265290894f283886cf9f34c2f6086cf10f0e93a6e56e541157abe1b"
+      "sha256": "356b1d3954e06e37e28dde9da477613e7a3afd61f78a68c1d29885596c2afc43",
+      "size": 33261,
+      "normalized_sha256": "356b1d3954e06e37e28dde9da477613e7a3afd61f78a68c1d29885596c2afc43"
     },
     "Services/BatchRefreshService.cs": {
       "role": "index",
@@ -1192,9 +1210,9 @@
     },
     "Services/SettingsRegistry.cs": {
       "role": "index",
-      "sha256": "e48e375d481723823394d24271eb822c96fe29e2927544019fcee482eec88bb1",
-      "size": 15636,
-      "normalized_sha256": "e48e375d481723823394d24271eb822c96fe29e2927544019fcee482eec88bb1"
+      "sha256": "79a4c82a8f804ecf0a84a37184ffaf0f415ac2edf76dd866bd6c3c5a063b870a",
+      "size": 16024,
+      "normalized_sha256": "79a4c82a8f804ecf0a84a37184ffaf0f415ac2edf76dd866bd6c3c5a063b870a"
     },
     "Services/SqlCompletionCatalog.cs": {
       "role": "index",
@@ -1222,9 +1240,9 @@
     },
     "Services/SqlFormatLayout.cs": {
       "role": "index",
-      "sha256": "0a7d21107c4170f6d37082151242664225d993dfc2da2e9aea3be4e412d2c9aa",
-      "size": 95749,
-      "normalized_sha256": "0a7d21107c4170f6d37082151242664225d993dfc2da2e9aea3be4e412d2c9aa"
+      "sha256": "b745a198cd1e7f48dd4ff9ac60190eb3081a64ec22e3e319bf92217caed34d1d",
+      "size": 93070,
+      "normalized_sha256": "b745a198cd1e7f48dd4ff9ac60190eb3081a64ec22e3e319bf92217caed34d1d"
     },
     "Services/SqlFormatTokenizer.cs": {
       "role": "index",
@@ -1240,15 +1258,15 @@
     },
     "Services/SqlPreviewLimit.cs": {
       "role": "index",
-      "sha256": "9914eab2639a05fc93c4b81672cca6782e3eb4d3b88ebdd9c36751d533b1a78f",
-      "size": 23410,
-      "normalized_sha256": "9914eab2639a05fc93c4b81672cca6782e3eb4d3b88ebdd9c36751d533b1a78f"
+      "sha256": "958304b098ca5d9a520037c636c69fa2f1e2d4c07844aa13726209d3e3680126",
+      "size": 24290,
+      "normalized_sha256": "958304b098ca5d9a520037c636c69fa2f1e2d4c07844aa13726209d3e3680126"
     },
     "Services/SqlReadOnlyValidator.cs": {
       "role": "index",
-      "sha256": "d618d63f2b80ee2e94d36c887d9f98d9f614eb2d31dc7aa8d5862e852afbd191",
-      "size": 13118,
-      "normalized_sha256": "d618d63f2b80ee2e94d36c887d9f98d9f614eb2d31dc7aa8d5862e852afbd191"
+      "sha256": "66446985b2a3a2cfc7478480afa60799cec9ef137b216f1be7fc57ddb9d62b1c",
+      "size": 20440,
+      "normalized_sha256": "66446985b2a3a2cfc7478480afa60799cec9ef137b216f1be7fc57ddb9d62b1c"
     },
     "Services/SqlResultColumnSource.cs": {
       "role": "index",
@@ -1258,9 +1276,9 @@
     },
     "Services/SqlRowCountGenerator.cs": {
       "role": "index",
-      "sha256": "c67ea0bb53727f7500802eabd0ece2e4e065d91a0bfbdbf6a17fd9c5519b8a28",
-      "size": 17885,
-      "normalized_sha256": "c67ea0bb53727f7500802eabd0ece2e4e065d91a0bfbdbf6a17fd9c5519b8a28"
+      "sha256": "11e6cd4bf67b799319589d5296f21f9d0d4ec5cc5f7ab7f9166e0081c66b2cd3",
+      "size": 18901,
+      "normalized_sha256": "11e6cd4bf67b799319589d5296f21f9d0d4ec5cc5f7ab7f9166e0081c66b2cd3"
     },
     "Services/SqlScriptFolderProbe.cs": {
       "role": "index",
@@ -1270,9 +1288,9 @@
     },
     "Services/SqlSelectionTransform.cs": {
       "role": "index",
-      "sha256": "2e4859932629fe8377de2ef836e0aba055cae5e1e92f78cc2e02d5cc97c4fb79",
-      "size": 24059,
-      "normalized_sha256": "2e4859932629fe8377de2ef836e0aba055cae5e1e92f78cc2e02d5cc97c4fb79"
+      "sha256": "fead60785fdc9d877f386cc6ba571e01be1db1c0875a18a342d17b07cc60b69f",
+      "size": 14929,
+      "normalized_sha256": "fead60785fdc9d877f386cc6ba571e01be1db1c0875a18a342d17b07cc60b69f"
     },
     "Services/SqlStatementBounds.cs": {
       "role": "index",
@@ -1288,9 +1306,9 @@
     },
     "Storage/AiConversationStore.cs": {
       "role": "index",
-      "sha256": "00d21f2495a3ca7c13c1e3bfd9fcded8e7830e0430b94d532b62d86b888d5cd3",
-      "size": 24645,
-      "normalized_sha256": "00d21f2495a3ca7c13c1e3bfd9fcded8e7830e0430b94d532b62d86b888d5cd3"
+      "sha256": "ffe6d7af4095b3b8ec51a1b637ba8cb1ea94aeb339a3c97ede40fae7cd0c8f66",
+      "size": 25396,
+      "normalized_sha256": "ffe6d7af4095b3b8ec51a1b637ba8cb1ea94aeb339a3c97ede40fae7cd0c8f66"
     },
     "Storage/AiModelStore.cs": {
       "role": "index",
@@ -1348,15 +1366,15 @@
     },
     "THIRD_PARTY_NOTICES.md": {
       "role": "index",
-      "sha256": "b7821b34ad73d35fceeef742f77c68f0d1e95447fc2be0e3dae23f2ba5d4aafb",
-      "size": 335,
-      "normalized_sha256": "a4f77197e20ce7295a56a57d15c2c8082110b290db8d70810edb20c92be3a3ef"
+      "sha256": "35fd8894a92a5f764053238b51ed5ec62835762386b9c56fbba150b7e3fa3f35",
+      "size": 313,
+      "normalized_sha256": "e27f5b9f7de108543809b151e41ffaceb15b79f4e9984b2c573fcd471cedf87b"
     },
     "ThisAddIn.ContextMenu.cs": {
       "role": "index",
-      "sha256": "9bed052968c1569cde07f93df4bb9f85c85e38e76e0ee96c406b25f886509466",
-      "size": 4465,
-      "normalized_sha256": "9bed052968c1569cde07f93df4bb9f85c85e38e76e0ee96c406b25f886509466"
+      "sha256": "a5d4861d4d45322080c02d4ab30e4915cff65a529bfa058309e1199f724032a0",
+      "size": 4867,
+      "normalized_sha256": "a5d4861d4d45322080c02d4ab30e4915cff65a529bfa058309e1199f724032a0"
     },
     "ThisAddIn.Designer.cs": {
       "role": "index",
@@ -1376,11 +1394,17 @@
       "size": 27659,
       "normalized_sha256": "d342c0dedaae66c0099eae7609c8cc6f1a4a5044242b13b9a6736fc6beefbd18"
     },
+    "UI/Ai/AiAttachmentPreviewForm.cs": {
+      "role": "index",
+      "sha256": "44903aad78b2f554e2bcfea303974f10b163f98bc797288ab9da1742c2b4f46e",
+      "size": 5390,
+      "normalized_sha256": "44903aad78b2f554e2bcfea303974f10b163f98bc797288ab9da1742c2b4f46e"
+    },
     "UI/Ai/AiChatControl.cs": {
       "role": "index",
-      "sha256": "e8802820e14fbd8b80c9dbf1795c9fa4ab2c5685e51eabef6b19d4ce9a800357",
-      "size": 142997,
-      "normalized_sha256": "e8802820e14fbd8b80c9dbf1795c9fa4ab2c5685e51eabef6b19d4ce9a800357"
+      "sha256": "92916fede42dfea9d7de1fa22d514a5c84f1c684a9e009a3519e569d2a3ff0a4",
+      "size": 152712,
+      "normalized_sha256": "92916fede42dfea9d7de1fa22d514a5c84f1c684a9e009a3519e569d2a3ff0a4"
     },
     "UI/Ai/AiChoicePanel.cs": {
       "role": "index",
@@ -1462,9 +1486,9 @@
     },
     "UI/Query/QueryEditorForm.Execution.cs": {
       "role": "index",
-      "sha256": "b75b487158f7b82ecb2c47574262775b9cda1d8df3d742f386286ff0cf7f8e43",
-      "size": 47002,
-      "normalized_sha256": "b75b487158f7b82ecb2c47574262775b9cda1d8df3d742f386286ff0cf7f8e43"
+      "sha256": "b792735fb7aa668a4c6aed08644743388370bd0f3caf6009045ebd2d434827cf",
+      "size": 55188,
+      "normalized_sha256": "b792735fb7aa668a4c6aed08644743388370bd0f3caf6009045ebd2d434827cf"
     },
     "UI/Query/QueryEditorForm.Files.cs": {
       "role": "index",
@@ -1474,21 +1498,21 @@
     },
     "UI/Query/QueryEditorForm.Layout.cs": {
       "role": "index",
-      "sha256": "592e4f2d8cb7b3d6b25734670cf5f5127930b34f913488034dda88cd63f949e5",
-      "size": 55324,
-      "normalized_sha256": "592e4f2d8cb7b3d6b25734670cf5f5127930b34f913488034dda88cd63f949e5"
+      "sha256": "d0344a3e780db6eff39a63e4f906631bc2db04b7baf0b347effa7cd6fd2c58c7",
+      "size": 57978,
+      "normalized_sha256": "d0344a3e780db6eff39a63e4f906631bc2db04b7baf0b347effa7cd6fd2c58c7"
     },
     "UI/Query/QueryEditorForm.Preview.cs": {
       "role": "index",
-      "sha256": "b7c2254e5501430c0101d99f6ae1e88491389a26a017c22e6599528ff1339bca",
-      "size": 46189,
-      "normalized_sha256": "b7c2254e5501430c0101d99f6ae1e88491389a26a017c22e6599528ff1339bca"
+      "sha256": "cce43d573ab5848665cf7234bb067c7f25db9db5b39986a65229515107c1d70f",
+      "size": 46272,
+      "normalized_sha256": "cce43d573ab5848665cf7234bb067c7f25db9db5b39986a65229515107c1d70f"
     },
     "UI/Query/QueryEditorForm.cs": {
       "role": "index",
-      "sha256": "a195a8b94e6ff227f659af67bdccf5977722ff8b03db3810aa06c3ebe2b8015e",
-      "size": 70564,
-      "normalized_sha256": "a195a8b94e6ff227f659af67bdccf5977722ff8b03db3810aa06c3ebe2b8015e"
+      "sha256": "8d94c4816f5db35f0526b6b52468a04c6be4f6af5d7bec04dd45a392ca9a1474",
+      "size": 72542,
+      "normalized_sha256": "8d94c4816f5db35f0526b6b52468a04c6be4f6af5d7bec04dd45a392ca9a1474"
     },
     "UI/Query/SqlCodeView.cs": {
       "role": "index",
@@ -1576,9 +1600,9 @@
     },
     "UI/Settings/ConnectionProfileEditForm.cs": {
       "role": "index",
-      "sha256": "872906cf4619cbd891e19688805c381aa828b81beeaa349f0ff475eeba49e94d",
-      "size": 60611,
-      "normalized_sha256": "872906cf4619cbd891e19688805c381aa828b81beeaa349f0ff475eeba49e94d"
+      "sha256": "11150419b62ad1409205b4e9ee943cc4c182b5b2c03f707169a1ca540df771c1",
+      "size": 61998,
+      "normalized_sha256": "11150419b62ad1409205b4e9ee943cc4c182b5b2c03f707169a1ca540df771c1"
     },
     "UI/Settings/ConnectionProfilesPage.cs": {
       "role": "index",
@@ -1618,9 +1642,9 @@
     },
     "UI/Settings/SettingsParametersPage.cs": {
       "role": "index",
-      "sha256": "ecccafc79f10419edb5c93ee8dfb692551021c0470c5a0f2b3e9a510f9553f92",
-      "size": 28193,
-      "normalized_sha256": "ecccafc79f10419edb5c93ee8dfb692551021c0470c5a0f2b3e9a510f9553f92"
+      "sha256": "f8aa76497fa0b97c1e61d64984495265c332cc4a0a66043329a7d664b76c630c",
+      "size": 28228,
+      "normalized_sha256": "f8aa76497fa0b97c1e61d64984495265c332cc4a0a66043329a7d664b76c630c"
     },
     "UI/Shared/Controls/ActionButton.cs": {
       "role": "index",
@@ -1738,9 +1762,9 @@
     },
     "UI/Shared/Forms/OpeningBannerForm.cs": {
       "role": "index",
-      "sha256": "68b98832e4a7079217fd173e05ca8f392484183b4bc4d0c5500d45f01006da06",
-      "size": 5982,
-      "normalized_sha256": "68b98832e4a7079217fd173e05ca8f392484183b4bc4d0c5500d45f01006da06"
+      "sha256": "06a6c9094e22b488496e21fd96019073766ce67af76ec57594546452d75d635d",
+      "size": 3031,
+      "normalized_sha256": "06a6c9094e22b488496e21fd96019073766ce67af76ec57594546452d75d635d"
     },
     "UI/Shared/Forms/OpeningHintForm.cs": {
       "role": "index",
@@ -1774,9 +1798,9 @@
     },
     "UI/Shared/Presentation/AppPresentation.cs": {
       "role": "index",
-      "sha256": "926334a5564ca1f4dc57a18f6e07bff4878b5ef89c5760c7b8bee112dc2c6917",
-      "size": 109502,
-      "normalized_sha256": "926334a5564ca1f4dc57a18f6e07bff4878b5ef89c5760c7b8bee112dc2c6917"
+      "sha256": "df3a96c8cb950dc3d786c58f71f9c7464ef515315904e3077c6337d2f7f9e0b4",
+      "size": 110140,
+      "normalized_sha256": "df3a96c8cb950dc3d786c58f71f9c7464ef515315904e3077c6337d2f7f9e0b4"
     },
     "UI/Shared/Presentation/CloseMark.cs": {
       "role": "index",
@@ -1834,9 +1858,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "81567f82839698c9b0683eaaf1fa79f380450168041563c08e7ba64d2cb2eb78",
-      "size": 104717,
-      "normalized_sha256": "81567f82839698c9b0683eaaf1fa79f380450168041563c08e7ba64d2cb2eb78"
+      "sha256": "68aab96f7481c13b94c89383595368fc42c7188ed98dbf1f0f5fc4898cd8cab8",
+      "size": 106765,
+      "normalized_sha256": "68aab96f7481c13b94c89383595368fc42c7188ed98dbf1f0f5fc4898cd8cab8"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1852,27 +1876,33 @@
     },
     "docs/ARCHITECTURE.md": {
       "role": "index",
-      "sha256": "236b8dcc2329788bb44d51a210c34f790f457130787eec60e48347bc0068079e",
-      "size": 11405,
-      "normalized_sha256": "236b8dcc2329788bb44d51a210c34f790f457130787eec60e48347bc0068079e"
+      "sha256": "7aa0a895599cfcd9593b65d935c27a32102f10d5cf362229d56d531e13ac0d83",
+      "size": 5539,
+      "normalized_sha256": "7aa0a895599cfcd9593b65d935c27a32102f10d5cf362229d56d531e13ac0d83"
     },
     "docs/DEPLOYMENT.md": {
       "role": "index",
-      "sha256": "f0fe6b28e672533f27c4f1704ddcf7f83a0b20a3898a9f13f045e884777087d6",
-      "size": 13971,
-      "normalized_sha256": "f0fe6b28e672533f27c4f1704ddcf7f83a0b20a3898a9f13f045e884777087d6"
+      "sha256": "4f2c813a817a4085293845a280593c4dd1cecee25db96409506a03822d702546",
+      "size": 3708,
+      "normalized_sha256": "4f2c813a817a4085293845a280593c4dd1cecee25db96409506a03822d702546"
+    },
+    "docs/DUCKDB_LOCAL_FILES.md": {
+      "role": "index",
+      "sha256": "2f1930e374842e627cc6782bb2abdc4917bbe99d9788630f9001a229863ab099",
+      "size": 4645,
+      "normalized_sha256": "2f1930e374842e627cc6782bb2abdc4917bbe99d9788630f9001a229863ab099"
     },
     "docs/JDBC_MAXCOMPUTE.md": {
       "role": "index",
-      "sha256": "22143823dc57947777efe0e3ac848d0c28a5ade2d2f16c0c41f1bee9615801b5",
-      "size": 5547,
-      "normalized_sha256": "22143823dc57947777efe0e3ac848d0c28a5ade2d2f16c0c41f1bee9615801b5"
+      "sha256": "dd33f3939254e3383ffe431f57a87e42b9d52114b0ef88cac9671b95dc4c2668",
+      "size": 4619,
+      "normalized_sha256": "dd33f3939254e3383ffe431f57a87e42b9d52114b0ef88cac9671b95dc4c2668"
     },
     "docs/TESTING.md": {
       "role": "index",
-      "sha256": "db52824c87fc7972e047981f6fc5744abbaf2ec68f7cc1e761df4c2bb9463ac0",
-      "size": 27148,
-      "normalized_sha256": "db52824c87fc7972e047981f6fc5744abbaf2ec68f7cc1e761df4c2bb9463ac0"
+      "sha256": "8db0056132aa91995518833da97162ebc11f6ca7558af11e3a2e7d1bba50fe37",
+      "size": 2571,
+      "normalized_sha256": "8db0056132aa91995518833da97162ebc11f6ca7558af11e3a2e7d1bba50fe37"
     },
     "docs/images/SQL查询.gif": {
       "role": "index",
@@ -1941,27 +1971,27 @@
     },
     "docs/specs/ai-assistant.md": {
       "role": "index",
-      "sha256": "15016e5ed6ed1801a457169453384408588f5eb0aebfb852f29039e7dfb49e5b",
-      "size": 29781,
-      "normalized_sha256": "15016e5ed6ed1801a457169453384408588f5eb0aebfb852f29039e7dfb49e5b"
+      "sha256": "35929d2dac2b61e76c0a4915c87ae836ec8045d86d3337f693338f476110a708",
+      "size": 6152,
+      "normalized_sha256": "35929d2dac2b61e76c0a4915c87ae836ec8045d86d3337f693338f476110a708"
     },
     "docs/specs/batch-refresh.md": {
       "role": "index",
-      "sha256": "382b0bcf204823bcb49e7c27b2e5d2e65b782c16bc105ea45b39e2afe806fcd9",
-      "size": 18830,
-      "normalized_sha256": "382b0bcf204823bcb49e7c27b2e5d2e65b782c16bc105ea45b39e2afe806fcd9"
+      "sha256": "1fba70d2f55de60726ad87b041d231f2fd5d6a6f827d170e7c7ff96fdef0cfac",
+      "size": 3854,
+      "normalized_sha256": "1fba70d2f55de60726ad87b041d231f2fd5d6a6f827d170e7c7ff96fdef0cfac"
     },
     "docs/specs/preview-and-write.md": {
       "role": "index",
-      "sha256": "7458c77376cc6fbf41fd0c112d1cf7abed6debdda77dbdc34ccdf86692ddd26e",
-      "size": 17167,
-      "normalized_sha256": "7458c77376cc6fbf41fd0c112d1cf7abed6debdda77dbdc34ccdf86692ddd26e"
+      "sha256": "ea1e4ee8b0a9fa599364fc1121bd1e9342f853a349c38b422e230d4c8e8e6a48",
+      "size": 4879,
+      "normalized_sha256": "ea1e4ee8b0a9fa599364fc1121bd1e9342f853a349c38b422e230d4c8e8e6a48"
     },
     "docs/specs/sql-query-form.md": {
       "role": "index",
-      "sha256": "6fc35c3b5171d0eea45ff5f113d9d86dbb15e3ad14a6fc3263a8b62adb739c0d",
-      "size": 35252,
-      "normalized_sha256": "6fc35c3b5171d0eea45ff5f113d9d86dbb15e3ad14a6fc3263a8b62adb739c0d"
+      "sha256": "5fd0ba2b5417812db3519a3efe343003c7fe23956e679e81511328e34f7f4cf7",
+      "size": 6323,
+      "normalized_sha256": "5fd0ba2b5417812db3519a3efe343003c7fe23956e679e81511328e34f7f4cf7"
     },
     "docs/specs/ui-common.md": {
       "role": "index",
