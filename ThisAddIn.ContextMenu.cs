@@ -39,6 +39,12 @@ namespace DB2Sheet
         {
             return new[]
             {
+                // 新增示例：先在上一项末尾加逗号，再追加以下内容：
+                // new WorksheetContextMenuItem(
+                //     key: "Settings",
+                //     caption: AppPresentation.SettingsButtonText,
+                //     execute: OpenSettings)
+                // 未指定 canExecute 时始终可点击；全新功能需另写对应的点击方法。
                 new WorksheetContextMenuItem(
                     key: "DrillDown", // 技术标识，不随显示文字修改
                     caption: AppPresentation.DrillDownAction,
