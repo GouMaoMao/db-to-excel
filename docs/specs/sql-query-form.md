@@ -1,6 +1,6 @@
 # SQL 编辑窗体规格
 
-入口：`UI/Query/QueryEditorForm.cs`（及其 `Layout` / `Files` / `Execution` / `Preview` / `Completion` 分部类）、`SqlEditorControl.cs`、`SqlEditorDocument.cs`、`SqlCodeView.cs`、`SqlCompletionPopup.cs`、`SqlSyntax.cs`、`Services/QuerySchemeNote.cs`。
+入口：`UI/Query/QueryEditorForm.cs`（及其 `Layout` / `Files` / `Execution` / `Preview` / `Completion` 分部类）、`SqlEditorControl.cs`、`SqlEditorDocument.cs`、`SqlCodeView.cs`、`SqlCompletionPopup.cs`、`SqlSyntax.cs`、`Services/SqlText/QuerySchemeNote.cs`。
 
 共享 DPI、主题、提示与资源契约见 [ui-common](ui-common.md)；执行上限与导入见 [preview-and-write](preview-and-write.md)；AI 对话见 [ai-assistant](ai-assistant.md)。
 

@@ -1,6 +1,6 @@
 # 批量刷新规格
 
-入口：`UI/BatchRefresh/SheetRefreshForm.cs`、`Services/BatchRefreshService.cs`、`Excel/SqlSheetTaskReader.cs`、`Excel/SqlSheetTaskParser.cs`。
+入口：`UI/BatchRefresh/SheetRefreshForm.cs`、`Services/Execution/BatchRefreshService.cs`、`Excel/SqlSheetTaskReader.cs`、`Excel/SqlSheetTaskParser.cs`。
 
 共享 DPI、主题、进度与 COM 规则见 [ui-common](ui-common.md)；结果标题、输出样式与状态颜色定义见 [preview-and-write](preview-and-write.md)。
 

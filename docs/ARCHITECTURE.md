@@ -11,7 +11,7 @@ Windows Excel / WPS 插件，基于 VSTO、Windows Forms、Office Interop、.NET
 | `Contracts/` | 数据源、流式结果、执行、设置、仓储、进度与工作簿读写接口 |
 | `Models/` | 连接快照、请求、结果块、元数据、设置定义、批量任务及 AI 数据 |
 | `Providers/` | SQL Server、MySQL、PostgreSQL、SQLite、DuckDB（ADO.NET）与进程外 JDBC 实现 |
-| `Services/` | 注册表、只读校验、查询执行与缓冲、批量协调、SQL 格式化/补全、AI 请求与版本检查 |
+| `Services/` | 按子域划分为 `Execution/`（执行、缓冲与批量刷新）、`SqlText/`（只读校验、限行、格式化、补全与差异对比）、`Ai/`（AI 请求、多模态与审计）及 `Runtime/`（预热、环境与更新），跨域或通用组件保留在根目录（如 `SettingsRegistry`、`SqlScriptFolderProbe`） |
 | `Storage/` | 连接、设置、SQL 文件及 AI 数据的本地持久化 |
 | `Infrastructure/` | `ApplicationPaths` 路径计算与 `FileLogger` 日志 |
 | `Excel/` | `SqlSheetTaskReader` / `SqlSheetTaskParser`、`ExcelResultWriter`、`BatchRefreshAudit` |
