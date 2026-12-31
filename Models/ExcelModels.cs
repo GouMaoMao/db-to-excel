@@ -12,16 +12,19 @@ namespace DB2Sheet.Models
         /// <param name="blocks">按读取顺序排列的二维数据块。</param>
         /// <param name="rowCount">全部数据块的总行数。</param>
         /// <param name="isTruncated">是否因行数限制被截断。</param>
+        /// <param name="elapsed">查询执行与结果读取的总耗时；非查询构造时为空。</param>
         public BufferedQueryResult(
             IReadOnlyList<ResultColumn> columns,
             IReadOnlyList<object[,]> blocks,
             long rowCount,
-            bool isTruncated)
+            bool isTruncated,
+            TimeSpan? elapsed = null)
         {
             Columns = columns ?? throw new ArgumentNullException(nameof(columns));
             Blocks = blocks ?? throw new ArgumentNullException(nameof(blocks));
             RowCount = rowCount;
             IsTruncated = isTruncated;
+            Elapsed = elapsed;
         }
 
         /// <summary>获取结果列定义。</summary>
@@ -32,6 +35,8 @@ namespace DB2Sheet.Models
         public long RowCount { get; }
         /// <summary>获取结果是否被截断。</summary>
         public bool IsTruncated { get; }
+        /// <summary>获取查询执行与结果读取的总耗时；非查询构造时为空。</summary>
+        public TimeSpan? Elapsed { get; }
     }
 
     /// <summary>表示单个批量刷新任务的最终执行结果。</summary>

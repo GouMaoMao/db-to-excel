@@ -411,11 +411,15 @@ namespace DB2Sheet.UI.Query
                 : (tab.Preview.IsTruncated
                     ? string.Format("已显示前 {0:N0} 行", tab.Preview.RowCount)
                     : string.Format("共 {0:N0} 行", tab.Preview.RowCount));
+            string elapsedPart = tab.Preview.Elapsed.HasValue
+                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, " · 耗时 {0:0.00} 秒", tab.Preview.Elapsed.Value.TotalSeconds)
+                : string.Empty;
             _previewSummary.Text = string.Format(
-                "{0}{1} · {2:N0} 列",
+                "{0}{1} · {2:N0} 列{3}",
                 rowsPart,
                 tab.Preview.IsTruncated ? "（已截断）" : string.Empty,
-                tab.Preview.Columns.Count);
+                tab.Preview.Columns.Count,
+                elapsedPart);
 
             bool showLink = tab.Preview.IsTruncated && !string.IsNullOrWhiteSpace(tab.PreviewSql);
             _previewRowCountLink.Visible = showLink;

@@ -34,6 +34,7 @@ namespace DB2Sheet.Services
             IProgress<OperationProgress> progress,
             CancellationToken cancellationToken)
         {
+            Stopwatch totalWatch = Stopwatch.StartNew(); // 统计完整查询耗时（含执行、读取与列注释解析）
             List<object[,]> blocks = new List<object[,]>();
             IReadOnlyList<ResultColumn> columns = null;
             long rowCount = 0;
@@ -120,7 +121,7 @@ namespace DB2Sheet.Services
                 columns,
                 operationId,
                 cancellationToken, request.QueryText).ConfigureAwait(false);
-            return new BufferedQueryResult(columns, blocks.AsReadOnly(), rowCount, isTruncated);
+            return new BufferedQueryResult(columns, blocks.AsReadOnly(), rowCount, isTruncated, totalWatch.Elapsed);
         }
 
         /// <summary>组装读取完成日志的属性。耗时不大于 0 时不写行每秒。</summary>
