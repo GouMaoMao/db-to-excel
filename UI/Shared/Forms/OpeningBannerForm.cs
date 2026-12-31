@@ -14,8 +14,8 @@ namespace DB2Sheet.UI.Shared.Forms
         /// <summary>从嵌入资源加载打开横幅并初始化无边框置顶窗口（仅 UI 线程调用）。</summary>
         public OpeningBannerForm()
         {
-            using (Stream stream = typeof(OpeningBannerForm).Assembly
-                .GetManifestResourceStream(AppPresentation.OpeningBannerResourceName))
+            using (Stream stream = typeof(OpeningBannerForm).Assembly  // 即 当前程序集 db2sheet.dll
+                .GetManifestResourceStream(AppPresentation.OpeningBannerResourceName)) //从DDL中加载图片
             {
                 if (stream == null)
                     throw new InvalidOperationException("找不到嵌入的打开横幅资源：" + AppPresentation.OpeningBannerResourceName);

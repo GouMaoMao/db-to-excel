@@ -233,7 +233,9 @@
     </Compile>
     <Compile Include="UI\Shared\Forms\FormSizeMemory.cs" />
     <Compile Include="UI\Shared\Presentation\AppPresentation.cs" />
-    <Compile Include="UI\Shared\Presentation\OfficePicture.cs" />
+    <Compile Include="UI\Shared\Presentation\OfficePicture.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\Shared\Controls\AddItemList.cs" />
     <Compile Include="UI\Shared\Controls\ActionButton.cs">
       <SubType>Component</SubType>
