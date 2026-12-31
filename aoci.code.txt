@@ -87,7 +87,7 @@ sql-assistant.name-suggest.sheet.md[FA4T]: F:约束模型为 Excel 工作表名�
 sql-assistant.drilldown.md[FA5T]: F:约束钻取明细 SQL 还原规则、select * 列策略、不硬写 limit 与自适应选区过滤 | R:code:Services/AiPrompt.cs,code:Services/AiDrillDownService.cs | A:钻取明细提示模板 | S:随 DLL 嵌入发布不写用户目录；按预览最大行数控制上限，无法安全推导或缺少维度时要求追问且不输出 sql 代码块
 
 ===D:/Codes/DB2Sheet/Properties/===
-AssemblyInfo.cs[FV6T]: F:定义程序集身份、测试内部可见性与三段产品版本 | R:code:DB2Sheet.csproj | A:AssemblyVersion;AssemblyFileVersion;InternalsVisibleTo | S:源码版本保持三段(2.3.5)，CLR 自补第四段；关于页与退出提醒读取文件版本而非另建显示版本
+AssemblyInfo.cs[FV6T]: F:定义程序集身份、测试内部可见性与三段产品版本 | R:code:DB2Sheet.csproj | A:AssemblyVersion;AssemblyFileVersion;InternalsVisibleTo | S:源码版本保持三段(2.3.6)，CLR 自补第四段；关于页与退出提醒读取文件版本而非另建显示版本
 
 ===D:/Codes/DB2Sheet/Providers/===
 CommentDiagnostics.cs[CO5T]: F:统一表列注释缺口日志与无意义注释规范化 | R:code:Contracts/ILogger.cs | A:Write;Normalize;TableStage;ColumnStage | S:失败记 Warning，确认空值记 Information，不使用 Error；VIEW 占位注释视为空
